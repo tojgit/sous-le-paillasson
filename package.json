@@ -1,0 +1,7 @@
+{
+  "name": "sous-le-paillasson",
+  "private": true,
+  "description": "Tests de l'appli (l'appli elle-même est en fichiers statiques, sans étape de construction)",
+  "scripts": { "test": "node tests/droits.js && node tests/essais.js" },
+  "devDependencies": { "@electric-sql/pglite": "^0.3.0", "playwright": "^1.56.0" }
+}
