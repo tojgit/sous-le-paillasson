@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr" data-mode="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sous le paillasson</title>
+<meta name="description" content="Tout ce qu'il faut savoir sur un logement loué, pour ses locataires et le ménage.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1d4a55">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://vhdbfeqcxvzsvkwqwfxq.supabase.co; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="tel">
+<svg id="scene" aria-label="Le logement, vu en coupe"></svg>
+<header>
+<svg class="logo" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#17505e"/><path d="M22 0v14" stroke="#fff" stroke-width="2"/><path d="M15 21 8 38h28l-7-17z" fill="#fbe8b0"/><path d="M13 22c0-5 4-9 9-9s9 4 9 9z" fill="#f4c343"/><rect x="17" y="30" width="10" height="8" rx="1.5" fill="#c9604c"/></svg>
+<h1></h1>
+<div class="seg" id="cotes"></div>
+<button class="rond" id="bChez" aria-label="La page du logement"><svg viewBox="0 0 32 32"><path d="M22 5h4v8h-4z" fill="var(--toit2)"/><path d="M6 14h20v14H6z" fill="var(--facade)"/><path d="M2 16 16 4l14 12-2.500 2.500L16 8.500 4.500 18.500z" fill="#c65f48"/><path d="M9 18h5v5H9z" fill="#ffd97a"/><path d="M18 18h5v10h-5z" fill="#f3e2cb"/></svg></button>
+</header>
+<div id="dock"><div id="sortis"></div><div class="gestes">
+<div class="dockq"><button class="chercher" id="bCherche"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 20l8 8" stroke="#c9604c" stroke-width="5" stroke-linecap="round"/><circle cx="13" cy="13" r="10" fill="#ffe08a" stroke="var(--mur)" stroke-width="3.500"/><path d="M8 12a5 5 0 0 1 5-5" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/></svg>Je cherche</button></div>
+<button class="photo" id="bRange"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 4h12v12H9z" fill="#c9604c"/><path d="M14 4h3v12h-3z" fill="#fbe8b0"/><path d="M4 14h24l-2 5H6z" fill="#0f3341"/><path d="M2 18h28v10H2z" fill="#1f4a60"/><path d="M12 23h8" stroke="#f4c343" stroke-width="3" stroke-linecap="round"/></svg>Je range</button>
+</div></div>
+<button class="rond" id="retour" aria-label="Revenir à la maison"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<section id="feuille" aria-live="polite"></section>
+<section class="page" id="pCherche"><div class="tete"><button class="rond ferme" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><input class="champ" id="q" type="search" placeholder="Passeport, rallonge…" aria-label="Que cherchez-vous ?" autocomplete="off" enterkeyhint="search"></div><div class="corps" id="res"></div></section>
+<section class="page" id="pQuoi"><div class="tete"><button class="rond ferme" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><input class="champ" id="quoi" type="search" placeholder="Chercher ou écrire un nom" aria-label="Quel objet ajouter ?" autocomplete="off" maxlength="60" style="flex:1;border-radius:99px"></div><div class="defil" id="cats"></div><div class="corps" id="liste" style="padding-top:4px"></div></section>
+<section class="page" id="pRange"><div class="tete"><button class="rond ferme" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="tRange">Je range</h2></div>
+<div class="corps"><label class="lab" for="fNom">Nom</label><div class="nomme"><span class="vig" id="vig"></span><input class="champ" id="fNom" autocomplete="off" maxlength="60"></div><div id="dessins"></div>
+<div id="zPhoto" style="margin-top:14px"></div>
+<span class="lab">Dans quelle pièce ?</span><div class="puces" id="logements" style="margin:0 0 10px"></div><div class="mini" id="mini"></div><div class="puces" id="lieux"></div>
+<label class="lab" for="fPrecis">Où exactement ?</label><input class="champ" id="fPrecis" placeholder="Facultatif" autocomplete="off" maxlength="90"><div class="puces" id="puces"></div>
+<details id="plus"><summary>Plus d'options</summary><div id="zPlus"></div></details></div>
+<div class="pied"><button class="plein j" id="bOk">C'est rangé</button></div></section>
+<section class="page" id="pInst"><div class="tete"><button class="rond ferme" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Installer l'appli</h2></div><div class="corps" id="inst"></div></section>
+<section class="page" id="pCompte"><div class="tete"><button class="rond ferme" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Réglages</h2></div><div class="corps" id="compte"></div></section>
+<section class="page" id="pLieu"><div class="tete"><button class="rond ferme" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="tLieu">Un lieu</h2></div><div class="corps" id="lieu"></div><div class="pied" id="lieuPied"></div></section>
+<section class="page" id="pChez" aria-label="Pièces et façade"><button class="rond ferme" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="corps" id="chez"></div></section>
+<div id="mot" role="status"></div>
+</main>
+<script src="vendor/qrcode.js"></script>
+<script src="js/langues.js"></script>
+<script src="js/moteur.js"></script>
+<script src="js/compte.js"></script>
+<script src="js/pro.js"></script>
+<script src="js/invite.js"></script>
+</body>
+</html>
