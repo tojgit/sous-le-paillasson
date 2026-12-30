@@ -1,14 +1,14 @@
 # Sous le paillasson (nom provisoire)
 
 Pour les propriétaires qui louent : le plan du logement, où sont les choses, les infos pratiques. Le locataire, le ménage et l'artisan
-ouvrent chacun leur lien, sans compte, dans leur langue. L'appli est séparée du Tiroir des Habitudes : ni nom, ni comptes, ni adresse en commun.
+ouvrent chacun leur lien, sans compte, dans leur langue.
 
 Des pages statiques, sans étape de construction. Les scripts partagent le même espace de noms et se chargent dans cet ordre :
 
 | Fichier | Rôle |
 |---|---|
 | `js/langues.js` | les phrases en cinq langues, une ligne chacune (à faire relire) |
-| `js/moteur.js` | la maison dessinée, les pièces, les objets, la recherche (repris de « Où je l'ai mis ? » 1.5) |
+| `js/moteur.js` | la maison dessinée, les pièces, les objets, la recherche |
 | `js/compte.js` | connexion par code, synchronisation, et `vuesDe` : ce que chaque rôle a le droit de voir |
 | `js/pro.js` | les écrans du propriétaire |
 | `js/invite.js` | les écrans d'un lien ouvert, l'aperçu du propriétaire, le démarrage |

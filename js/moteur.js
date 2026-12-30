@@ -1,4 +1,4 @@
-/* Le moteur : pièces, dessins, maison en coupe, recherche, rangement. Repris de « Où je l'ai mis ? » 1.5, puis adapté. */
+/* Le moteur : pièces, dessins, maison en coupe, recherche, rangement. */
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /* ---- pièces : e = étage, c = couleur du mur, m = meubles (centre x=0, sol y=0) ---- */
 const SOCLES={
@@ -609,7 +609,7 @@ function installer(){$('inst').innerHTML='<p class="mot2">L\'appli se pose sur v
 /* ---- sauvegarde dans un fichier ---- */
 function sauvegarde(){const n=S.objets.length;$('sauve').innerHTML=`<p class="mot2">${moi?'Ton compte garde déjà tes objets. Un fichier de sauvegarde est une copie de plus, à toi.':'Tes objets sont seulement sur ce téléphone. Un fichier de sauvegarde te permet de les retrouver si tu en changes. Avec un compte, ça se fait tout seul.'}</p>${moi?'':'<button class="plein l" style="width:100%;margin-bottom:10px" data-page="pCompte">Me connecter</button>'}<button class="plein j" style="width:100%" id="bSauve" ${n?'':'disabled'}>${n?`Enregistrer ${n>1?`mes ${n} objets`:'mon objet'}`:'Rien à enregistrer pour l\'instant'}</button><label class="plein l" style="width:100%;margin-top:10px;position:relative;cursor:pointer">Reprendre une sauvegarde<input type="file" id="f4" accept=".json,application/json" style="position:absolute;inset:0;opacity:0;width:100%;cursor:pointer"></label><p class="note">Le fichier contient tout, photos et objets discrets compris, et n'est pas protégé par ton code. Garde-le dans un endroit sûr.</p>`}
 const remplacer=(n,t)=>{const av=S;S=n;focus=null;svg.classList.remove('zoom');montrer(false);ouvert=false;garder();mode();dessiner();mot(t,'Annuler',()=>{S=av;garder();mode();dessiner();const h=pile[pile.length-1];if(RENDU[h])RENDU[h]()},9000)};
-async function reprendre(f){if(!f)return;let n=null;try{const d=JSON.parse(await f.text());n=d&&d.appli==='ou-je-l-ai-mis'?lire(d.donnees):null}catch(e){}
+async function reprendre(f){if(!f)return;let n=null;try{const d=JSON.parse(await f.text());n=d&&d.appli==='sous-le-paillasson'?lire(d.donnees):null}catch(e){}
  $('f4').value='';if(!n)return mot('Ce fichier n\'est pas une sauvegarde de l\'appli');n.objets.forEach(o=>['photo','facture'].forEach(c=>{if(o[c]===1)o[c]=null}));remplacer(n,`${n.objets.length} objet${n.objets.length>1?'s repris':' repris'}`);sauvegarde()}
 /* ---- bouton Retour du téléphone : ferme la page ou la pièce avant de quitter l'appli ---- */
 const veille=()=>{if(aPoser&&calme())synchroBientot(300);const la=!!(history.state&&history.state.dedans),ouv=!(pile.length===1&&RACINES.includes(pile[0]));if(ouv&&!la)history.pushState({dedans:1},'');else if(!ouv&&la){revient=true;history.back()}};
@@ -701,7 +701,7 @@ $('tel').addEventListener('click',e=>{if(glissa){glissa=false;return}const t=e.t
  if(d.facade){logement().facade=d.facade;garder();ciel();b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));return}if('premier'in d)return choisir();
  if(b.id==='bMail')return envoyerMail();if(b.id==='bValide')return validerCode();if(b.id==='bAutre'){vueC='mail';return connexion()}if(b.id==='bDeco')return deconnecter();if(b.id==='bSuppr')return confirmerSuppr();if(b.id==='bGarde')return compte();if(b.id==='bSuppr2')return supprimerCompte();
  if(b.id==='bInst'){const p=invite;invite=null;p.prompt();return}
- if(b.id==='bSauve'){file.then(()=>fichier(`ou-je-l-ai-mis-${jourISO()}.json`,JSON.stringify({appli:'ou-je-l-ai-mis',version:VERSION,le:jourISO(),donnees:S}),'application/json')).then(ok=>ok&&mot('Sauvegarde prête'));return}
+ if(b.id==='bSauve'){file.then(()=>fichier(`sous-le-paillasson-${jourISO()}.json`,JSON.stringify({appli:'sous-le-paillasson',version:VERSION,le:jourISO(),donnees:S}),'application/json')).then(ok=>ok&&mot('Sauvegarde prête'));return}
  if('codeoublie'in d){const n=S.objets.filter(o=>o.secret).length;pile=pile.filter(p=>p!=='pCode');montrePage();return mot(`Repartir sans code efface ${n>1?`les ${n} objets discrets`:'l\'objet discret'}`,'Effacer',()=>{const x=JSON.parse(JSON.stringify(S));x.objets=x.objets.filter(o=>!o.secret);x.code=null;remplacer(x,'Code et objets discrets effacés');const h=pile[pile.length-1];if(h==='pCherche')chercher();else if(RENDU[h])RENDU[h]()},9000)}
  if(b.id==='bMicro'||b.id==='bMicro2')return parler();
  if(d.cote)return tourner(+d.cote,d.chez);if('voir'in d)return page('pVoir');if(d.page){K=null;return page(d.page)}
