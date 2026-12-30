@@ -1,5 +1,5 @@
 // L'appli entière dans un navigateur, branchée sur la vraie base en mémoire : propriétaire, locataire, ménage, artisan.
-const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), base = require('./base.js'), { servir, supabase, uid } = require('./serveur.js');
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), base = require('./base.js'), { servir, supabase, uid, lienMail } = require('./serveur.js');
 const IMAGES = path.join(__dirname, 'images'), exe = '/opt/pw-browsers/chromium', LARGEUR = +process.env.LARGEUR || 0;
 let ok = 0, rate = 0; const dit = (b, x) => { b ? ok++ : (rate++, console.log('RATÉ', x)); };
 const jour = k => { const d = new Date(Date.now() + k * 864e5); return new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(d); };
@@ -77,6 +77,7 @@ async function parcours(nav, url, w, h) {
 
   /* ---- un deuxième appareil, une copie, une suppression ---- */
   const q = await appareil(); await q.goto(url); await q.fill('#fMail', mail); await q.click('#bMail'); await q.fill('#fCode', '123456'); await q.click('#bValide'); await q.waitForSelector('#pPro.vue'); dit(await q.evaluate(() => S.objets.length === 4 && LO(LOGIS()[0]).infos.wifi.txt === 'olive-2027'), 'deuxième appareil');
+  const z = await appareil(); await z.goto(url + lienMail(mail)); await z.waitForSelector('#pPro.vue'); dit(await z.evaluate(() => S.objets.length === 4 && !/access_token/.test(location.href)), 'connexion par le lien de l\'e-mail'); await z.context().close();
   await q.waitForFunction(() => S.objets.some(o => o.photo && o.photo !== 1)); await q.click('#pPro [data-p-onglet=pLogs]'); await q.click('[data-p-va=pNeuf]'); await q.fill('#nNom', 'Studio du port'); await q.selectOption('#nDe', { index: 1 }); await q.click('[data-p-nok]'); await q.waitForSelector('#pLoge.vue'); await q.waitForTimeout(700); await passe(q);
   dit(await q.evaluate(() => { const id = logis(), l = LO(id); return !l.infos.wifi && !!l.infos.disj.obj && objetsDe(id).length === 3 && nbTaches(id) > 5; }), 'copie sans wifi ni objet privé'); await q.evaluate(() => synchro()); await p.evaluate(() => synchro()); dit(await p.evaluate(() => LOGIS().length) === 2, 'le nouveau logement arrive sur le premier appareil');
   await q.click('#pLoge [data-p-va=pChez]'); await q.click('[data-p-loin]'); await q.click('#mot button'); await q.waitForFunction(() => LOGIS().length === 1); await q.evaluate(() => synchro()); await p.evaluate(() => synchro()); dit(await p.evaluate(() => LOGIS().length === 1 && S.objets.length === 4), 'logement supprimé partout, l\'autre intact');
