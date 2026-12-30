@@ -13,9 +13,12 @@ exports.supabase = base => { const X = { coupe: false, appels: [], async repondr
   if (u.pathname === '/auth/v1/verify') { const { email, token } = q.postDataJSON(); if (token !== '123456') return rep(403, { code: 'otp_expired', error_code: 'otp_expired', msg: 'expired' });
     const user = { id: uid(email), email, aud: 'authenticated' }, exp = Math.floor(Date.now() / 1000) + 3600; await base.compte(user.id, email);
     return rep(200, { access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: user.id, exp })}.x`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user }); }
+  if (u.pathname === '/auth/v1/user') { const j = JSON.parse(Buffer.from((q.headers().authorization || '').split('.')[1], 'base64url')); return rep(200, { id: j.sub, email: j.email, aud: 'authenticated' }); }
   const m = u.pathname.match(/^\/rest\/v1\/rpc\/(\w+)$/); if (!m) return rep(404, {});
   let moi = null; try { moi = JSON.parse(Buffer.from((q.headers().authorization || '').split('.')[1], 'base64url')).sub || null; } catch (e) {}
   X.appels.push(m[1]);
   try { const v = await base.rpc(moi, m[1], q.postDataJSON() || {}); return rep(200, v === undefined ? null : v); } catch (e) { X.erreurs.push(m[1] + ' : ' + e.message); return rep(400, { code: e.code || 'P0001', message: e.message }); }
 }, erreurs: [] }; return X; };
 exports.uid = uid;
+// ce que Supabase met au bout de l'adresse quand on touche le lien de l'e-mail
+exports.lienMail = mail => { const exp = Math.floor(Date.now() / 1000) + 3600; return `#access_token=${b64({ alg: 'HS256' })}.${b64({ sub: uid(mail), email: mail, exp })}.x&expires_at=${exp}&expires_in=3600&refresh_token=r&token_type=bearer&type=magiclink`; };
