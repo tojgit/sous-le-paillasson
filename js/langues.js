@@ -257,6 +257,7 @@ Coffre de jardin|Garden chest|Baúl de jardín|Gartentruhe|Baú de jardim
 Jardinière|Planter|Jardinera|Blumenkasten|Floreira
 Au fond|At the back|Al fondo|Ganz hinten|Ao fundo
 Crochets|Hooks|Ganchos|Haken|Ganchos
+Bonjour, voici tout ce qu'il faut savoir sur {y} :|Hello, here is everything you need to know about {y}:|Hola. Aquí tiene todo lo que hay que saber sobre {y}:|Hallo, hier finden Sie alles Wissenswerte zu {y}:|Olá. Aqui está tudo o que precisa de saber sobre {y}:
 Bonjour {x}, voici tout ce qu'il faut savoir sur {y} :|Hello {x}, here is everything you need to know about {y}:|Hola, {x}. Aquí tiene todo lo que hay que saber sobre {y}:|Hallo {x}, hier finden Sie alles Wissenswerte zu {y}:|Olá, {x}. Aqui está tudo o que precisa de saber sobre {y}:`;
 /* ---- langues : le français est la source, une ligne par phrase ---- */
 const LANGUES={fr:['Français','fr-FR'],en:['English','en-GB'],es:['Español','es-ES'],de:['Deutsch','de-DE'],pt:['Português','pt-PT']};

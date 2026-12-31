@@ -85,7 +85,10 @@ ACTES.pFinapercu=()=>finApercu();
 let essaiI=0;
 async function ouvrirLien(){const n=++essaiI,c=lireJ(cleI());if(!CODEI&&c)CODEI=c.code||'';let r;try{r=await api('sp_ouvrir',{})}catch(e){if(n!==essaiI)return;ETATI='reseau';if(INV)return refaireI();if(c&&c.logements&&!(c.au&&dans_(c.au)<0)){INV=c;LG=LANGUES[c.lg]?c.lg:'fr';return entrerInvite()}return porte_('reseau')}
  if(n!==essaiI)return;if(!r||r.etat!=='ok'){const e=r&&r.etat||'inconnu';if(!INV&&LANGUES[r&&r.langue])LG=r.langue;if(e!=='bloque'){CODEI='';if(e!=='code')ecrireJ(cleI(),null)}if(e==='ferme'||e==='inconnu'){ecrireJ(cleI(),null);try{caches.delete('sous-le-paillasson-photos')}catch(x){}}INV=null;document.documentElement.lang=LG;return porte_(e)}
- const premier=!INV,memeI=INV&&J([INV.logements,INV.missions,INV.coches,INV.au,INV.nom])===J([r.logements,r.missions,r.coches,r.au,r.nom]),av=ETATI;INV=r;ETATI='ok';if(premier)LG=c&&LANGUES[c.lg]?c.lg:LANGUES[r.langue]?r.langue:'fr';garderI();if(premier)entrerInvite();else if(!memeI||av!=='ok')refaireI();photosI()}
+ const premier=!INV,memeI=INV&&J([INV.logements,INV.missions,INV.coches,INV.au,INV.nom])===J([r.logements,r.missions,r.coches,r.au,r.nom]),av=ETATI;INV=r;ETATI='ok';if(premier)LG=c&&LANGUES[c.lg]?c.lg:LANGUES[r.langue]?r.langue:'fr';garderI();if(premier)entrerInvite();else if(!memeI||av!=='ok')refaireI();photosI();relireI()}
+/* le ménage aussi fait relire les calendriers : ses jours suivent, même si le propriétaire n'ouvre pas l'appli */
+let calI=0;
+async function relireI(){if(INV.role!=='menage'||Date.now()-calI<6e5)return;calI=Date.now();try{const r=await fetch(`${SB_URL}/functions/v1/calendriers`,{method:'POST',headers:{apikey:SB_CLE,'Content-Type':'application/json'},body:JSON.stringify({jeton:JETON,code:CODEI})});if(r.ok&&(await r.json()).change&&INV)rafraichir()}catch(e){}}
 const rafraichir=()=>ouvrirLien();
 function refaireI(){const h=pile[pile.length-1];if(focus||['pSouci','pCherche','pInfo'].includes(h))return;if(!INV.logements.length)return porte_('ferme');const id=vueDe(logis())?logis():INV.logements[0].id;monter(id);dessiner();if(h==='pMission'&&!INV.missions.some(m=>m.id===MI)){pile=[];page('pMen')}else if(h)refaire(h)}
 /* les photos arrivent après, une par une, et restent sur l'appareil tant que le lien est ouvert */
