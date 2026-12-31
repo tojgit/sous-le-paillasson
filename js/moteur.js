@@ -94,7 +94,7 @@ const LISTE=[
 const FACADES={canard:['Bleu canard',''],brique:['Brique','#8a3b2c'],sapin:['Vert sapin','#2f5a45'],lavande:['Lavande','#5b4f7d'],ocre:['Ocre','#a3661b'],rose:['Vieux rose','#94485f']};
 const TOITS={tuile:['Tuiles',''],ardoise:['Ardoise','#4f5d66'],bois:['Bois','#8a5f3e'],mousse:['Mousse','#5f7f58'],zinc:['Zinc','#7f929b'],prune:['Prune','#6d3f5c']},MURS=['#7888b3','#7fb0a8','#8a9f68','#d0a94f','#c28a5c','#bb6a55','#cf8e84','#a87792','#9c86b8','#8797a0'];
 const HEXA=/^#[0-9a-f]{6}$/i,coul=(T,x)=>HEXA.test(x)?x:x&&T[x]?T[x][1]:'';
-const VERSION='0.2.0',CLE='sousLePaillasson.v1',DEF=['salon'];
+const VERSION='0.3.0',CLE='sousLePaillasson.v1',DEF=['salon'];
 const neuf=()=>({v:3,objets:[],pieces:DEF.slice(),mode:'clair',perso:[],cartons:[],amis:[],masques:[],code:null,nom:null,facade:null,toit:null,maisons:[],lieux:[],salles:[],retouches:[],vue:''});
 /* ne garde d'une sauvegarde (téléphone ou fichier) que ce que l'appli comprend ; null si ce n'en est pas une */
 const DESSIN=k=>Object.hasOwn(ILLU,k)?k:'boite',PHOTO=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;

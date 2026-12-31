@@ -6,7 +6,7 @@ const uid = mail => '00000000-0000-4000-8000-' + createHash('sha1').update(mail)
 exports.servir = () => new Promise(ok => { const s = http.createServer((q, r) => {
   let f = path.join(R, decodeURIComponent(q.url.split(/[?#]/)[0])); if (f.endsWith('/')) f += 'index.html';
   fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'application/octet-stream' }); r.end(d || ''); }); }).listen(0, () => ok({ s, url: `http://localhost:${s.address().port}/` })); });
-exports.supabase = base => { const X = { coupe: false, appels: [], async repondre(route) {
+exports.supabase = base => { const X = { coupe: false, cal: 0, sites: {}, appels: [], async repondre(route) {
   const q = route.request(), u = new URL(q.url()), rep = (status, json) => route.fulfill({ status, headers: E, ...(json === undefined ? {} : { contentType: 'application/json', body: JSON.stringify(json) }) });
   if (q.method() === 'OPTIONS') return rep(200); if (X.coupe) return route.abort('internetdisconnected');
   if (u.pathname === '/auth/v1/otp') return rep(200, {}); if (u.pathname === '/auth/v1/logout') return rep(204);
@@ -14,6 +14,8 @@ exports.supabase = base => { const X = { coupe: false, appels: [], async repondr
     const user = { id: uid(email), email, aud: 'authenticated' }, exp = Math.floor(Date.now() / 1000) + 3600; await base.compte(user.id, email);
     return rep(200, { access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: user.id, exp })}.x`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user }); }
   if (u.pathname === '/auth/v1/user') { const j = JSON.parse(Buffer.from((q.headers().authorization || '').split('.')[1], 'base64url')); return rep(200, { id: j.sub, email: j.email, aud: 'authenticated' }); }
+  if (u.pathname === '/functions/v1/calendriers') { let moi = null; try { moi = JSON.parse(Buffer.from((q.headers().authorization || '').split('.')[1], 'base64url')).sub || null; } catch (e) {}
+    const { traiter } = await import('../supabase/functions/calendriers/ical.mjs'); X.cal++; return rep(200, await traiter({ corps: q.postDataJSON() || {}, moi, base: base.serveur, aller: async a => X.sites[a] ? new Response(X.sites[a]) : new Response('', { status: 404 }) })); }
   const m = u.pathname.match(/^\/rest\/v1\/rpc\/(\w+)$/); if (!m) return rep(404, {});
   let moi = null; try { moi = JSON.parse(Buffer.from((q.headers().authorization || '').split('.')[1], 'base64url')).sub || null; } catch (e) {}
   X.appels.push(m[1]);

@@ -1,8 +1,9 @@
 -- « Sous le paillasson » : tout ce que la base sait faire. Projet Supabase à part (vhdbfeqcxvzsvkwqwfxq).
 -- Aucune table n'est lisible directement : l'appli ne passe que par les fonctions sp_… ci-dessous.
 --   propriétaire connecté : sp_compte, sp_ecrire, sp_lien, sp_lien_couper, sp_lien_renouveler, sp_mission, sp_mission_supprimer,
---                           sp_demande_traitee, sp_photo_ajouter, sp_photo, sp_supprimer_compte
+--                           sp_demande_traitee, sp_photo_ajouter, sp_photo, sp_supprimer_compte, sp_calendrier_retirer, sp_sejour_ecarter
 --   avec un lien, sans compte : sp_ouvrir, sp_photo_lien, sp_demander, sp_cocher, sp_pret, sp_trouve
+--   réservé au serveur (functions/calendriers) : sp_cal_ajouter, sp_cal_a_lire, sp_cal_poser
 -- Un lien ne donne que la « vue » que le propriétaire a publiée pour ce rôle : les objets privés n'y sont jamais écrits.
 
 create table public.comptes (
@@ -19,6 +20,17 @@ create table public.vues (
   vue jsonb not null check (octet_length(vue::text) < 1000000),
   primary key (user_id, logement, role)
 );
+-- les calendriers de location reliés à un logement. L'adresse est un secret : elle n'est jamais renvoyée, même au propriétaire.
+create table public.calendriers (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.comptes (user_id) on delete cascade,
+  logement text not null check (length(logement) <= 40),
+  site text not null check (length(site) between 1 and 40),
+  url text not null check (url ~ '^https://' and length(url) <= 800),
+  lu_le timestamptz, ok_le timestamptz, erreur text check (length(erreur) <= 40),
+  cree_le timestamptz not null default now(),
+  unique (user_id, logement, url)
+);
 create table public.liens (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.comptes (user_id) on delete cascade,
@@ -31,20 +43,27 @@ create table public.liens (
   code text check (code ~ '^\d{4}$'),
   essais integer not null default 0, bloque_jusqu timestamptz,
   ouvert_le timestamptz, cree_le timestamptz not null default now(),
+  -- un séjour venu d'un calendrier. sur : le site dit que c'est une réservation. ecarte : « ce n'est pas un séjour ». absent_le : disparu du calendrier.
+  calendrier_id uuid references public.calendriers (id) on delete cascade, uid text check (length(uid) <= 200),
+  sur boolean not null default false, resa text check (length(resa) <= 200), ecarte boolean not null default false,
+  absent_le timestamptz, menage_prevu boolean not null default false,
   check (au is null or du is null or au >= du),
   check (role <> 'menage' or code is not null)
 );
 create index liens_user on public.liens (user_id);
+create unique index liens_calendrier on public.liens (calendrier_id, uid);
 create table public.missions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.comptes (user_id) on delete cascade,
   logement text not null check (length(logement) <= 40),
   lien_id uuid references public.liens (id) on delete set null,
   jour date not null, avant text not null default '16 h' check (length(avant) <= 8),
-  fait_le timestamptz
+  fait_le timestamptz,
+  sejour_id uuid references public.liens (id) on delete set null
 );
 create index missions_user on public.missions (user_id, jour);
 create index missions_lien on public.missions (lien_id);
+create index missions_sejour on public.missions (sejour_id);
 create table public.coches (
   lien_id uuid not null references public.liens (id) on delete cascade,
   cle text not null check (length(cle) between 1 and 260),
@@ -83,13 +102,14 @@ create table public.photos (
 
 alter table public.comptes enable row level security;
 alter table public.vues enable row level security;
+alter table public.calendriers enable row level security;
 alter table public.liens enable row level security;
 alter table public.missions enable row level security;
 alter table public.coches enable row level security;
 alter table public.demandes enable row level security;
 alter table public.photos enable row level security;
 alter table public.reponses enable row level security;
-revoke all on public.comptes, public.vues, public.liens, public.missions, public.coches, public.demandes, public.photos, public.reponses from anon, authenticated;
+revoke all on public.comptes, public.vues, public.calendriers, public.liens, public.missions, public.coches, public.demandes, public.photos, public.reponses from anon, authenticated;
 
 -- ---------- outils internes, dans un schéma que l'API n'expose pas ----------
 create schema prive;
@@ -106,7 +126,7 @@ language plpgsql volatile set search_path = '' as $$
 begin
   select * into l from public.liens x where x.jeton = p_jeton for update;
   if not found then etat := 'inconnu'; return; end if;
-  if l.au is not null and l.au < prive.aujourdhui() then etat := 'ferme'; return; end if;
+  if l.ecarte or l.au is not null and l.au < prive.aujourdhui() then etat := 'ferme'; return; end if;
   if l.code is not null then
     if l.bloque_jusqu > now() then etat := 'bloque'; return; end if;
     if p_code is null or p_code = '' then etat := 'code'; return; end if;
@@ -122,8 +142,21 @@ end $$;
 
 create function prive.lien_json(l public.liens) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('id', l.id, 'jeton', l.jeton, 'role', l.role, 'nom', l.nom, 'langue', l.langue, 'logements', l.logements,
-    'du', l.du, 'au', l.au, 'code', l.code, 'ouvert_le', l.ouvert_le,
+    'du', l.du, 'au', l.au, 'code', l.code, 'ouvert_le', l.ouvert_le, 'cal', l.calendrier_id, 'resa', l.resa, 'ecarte', l.ecarte, 'absent', l.absent_le is not null,
     'coches', (select count(*) from public.coches c where c.lien_id = l.id)) $$;
+
+-- un séjour venu d'un calendrier a son ménage le jour du départ, une seule fois : si le propriétaire l'annule, il ne revient pas
+create function prive.prevoir_menages(u uuid) returns void language plpgsql volatile set search_path = '' as $$
+declare s record; m uuid;
+begin
+  for s in select l.id, l.logements[1] as lg, l.au from public.liens l where l.user_id = u and l.calendrier_id is not null and not l.ecarte and l.absent_le is null and not l.menage_prevu and l.au >= prive.aujourdhui() loop
+    select x.id into m from public.liens x where x.user_id = u and x.role = 'menage' and s.lg = any (x.logements) order by x.cree_le limit 1;
+    continue when m is null;
+    if not exists (select 1 from public.missions y where y.user_id = u and y.logement = s.lg and y.jour = s.au) then
+      insert into public.missions (user_id, logement, lien_id, jour, sejour_id) values (u, s.lg, m, s.au, s.id); end if;
+    update public.liens set menage_prevu = true where id = s.id;
+  end loop;
+end $$;
 
 -- ---------- propriétaire ----------
 create function public.sp_compte() returns jsonb language plpgsql volatile security definer set search_path = '' as $$
@@ -137,6 +170,7 @@ begin
   select jsonb_build_object('version', c.version, 'donnees', c.donnees,
     'liens', coalesce((select jsonb_agg(prive.lien_json(l) order by l.du nulls first, l.cree_le) from public.liens l where l.user_id = u), '[]'),
     'missions', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'logement', m.logement, 'lien', m.lien_id, 'jour', m.jour, 'avant', m.avant, 'fait', m.fait_le is not null) order by m.jour) from public.missions m where m.user_id = u and m.jour >= prive.aujourdhui() - 7), '[]'),
+    'calendriers', coalesce((select jsonb_agg(jsonb_build_object('id', k.id, 'logement', k.logement, 'site', k.site, 'lu', k.lu_le, 'ok', k.ok_le, 'erreur', k.erreur) order by k.cree_le) from public.calendriers k where k.user_id = u), '[]'),
     'demandes', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'logement', d.logement, 'type', d.type, 'txt', d.txt, 'orig', d.orig, 'langue', d.langue, 'piece', d.piece, 'qui', d.qui, 'n', d.n, 'le', d.cree_le) order by d.cree_le desc) from public.demandes d where d.user_id = u and d.traitee_le is null), '[]'),
     'reponses', coalesce((select jsonb_agg(jsonb_build_object('logement', x.logement, 'cle', x.cle, 'n', x.n) order by x.n desc, x.cle) from
       (select r.logement, r.cle, count(*) as n from public.reponses r where r.user_id = u and r.jour > prive.aujourdhui() - 30 group by 1, 2) x), '[]'))
@@ -168,17 +202,20 @@ begin
   if exists (select 1 from unnest(lg) x where not exists (select 1 from public.vues v where v.user_id = u and v.logement = x)) then
     raise exception 'logement inconnu' using errcode = '22023'; end if;
   if p->>'id' is null then
-    if (select count(*) from public.liens where user_id = u) >= 300 then raise exception 'trop de liens' using errcode = '54000'; end if;
+    if (select count(*) from public.liens where user_id = u and calendrier_id is null) >= 300 then raise exception 'trop de liens' using errcode = '54000'; end if;
     insert into public.liens (user_id, jeton, role, nom, langue, logements, du, au, code)
     values (u, prive.jeton(), p->>'role', left(coalesce(p->>'nom', ''), 40), coalesce(p->>'langue', 'fr'), lg, (p->>'du')::date, (p->>'au')::date,
       case when p->>'role' = 'menage' then lpad((('x' || left(replace(gen_random_uuid()::text, '-', ''), 6))::bit(24)::int % 10000)::text, 4, '0') end)
     returning * into l;
   else
     -- le rôle ne change pas : un lien déjà envoyé ne doit pas s'ouvrir sur autre chose
-    update public.liens set nom = left(coalesce(p->>'nom', ''), 40), langue = coalesce(p->>'langue', 'fr'), logements = lg, du = (p->>'du')::date, au = (p->>'au')::date
+    update public.liens set nom = left(coalesce(p->>'nom', ''), 40), langue = coalesce(p->>'langue', 'fr'), logements = lg,
+      -- les dates d'un séjour importé suivent son calendrier
+      du = case when calendrier_id is null then (p->>'du')::date else du end, au = case when calendrier_id is null then (p->>'au')::date else au end
     where id = (p->>'id')::uuid and user_id = u returning * into l;
     if not found then raise exception 'lien inconnu' using errcode = '22023'; end if;
   end if;
+  if l.role = 'menage' then perform prive.prevoir_menages(u); end if;
   return prive.lien_json(l);
 end $$;
 create function public.sp_lien_couper(p_id uuid) returns void language sql volatile security definer set search_path = '' as $$
@@ -219,6 +256,93 @@ create function public.sp_photo(p_id text) returns text language sql stable secu
 create function public.sp_supprimer_compte() returns void language plpgsql volatile security definer set search_path = '' as $$
 begin delete from auth.users where id = prive.moi(); end $$;
 
+-- les séjours à venir partent avec leur calendrier ; celui qui est sur place garde son lien
+create function public.sp_calendrier_retirer(p_id uuid) returns void language plpgsql volatile security definer set search_path = '' as $$
+declare u uuid := prive.moi();
+begin
+  perform 1 from public.calendriers where id = p_id and user_id = u for update; if not found then return; end if;
+  update public.liens set calendrier_id = null, uid = null where calendrier_id = p_id and du <= prive.aujourdhui() and not ecarte;
+  delete from public.missions where fait_le is null and sejour_id in (select id from public.liens where calendrier_id = p_id);
+  delete from public.calendriers where id = p_id;
+end $$;
+create function public.sp_sejour_ecarter(p_id uuid, p_ecarter boolean) returns void language plpgsql volatile security definer set search_path = '' as $$
+declare u uuid := prive.moi();
+begin
+  update public.liens set ecarte = p_ecarter, menage_prevu = false where id = p_id and user_id = u and calendrier_id is not null; if not found then return; end if;
+  if p_ecarter then delete from public.missions where sejour_id = p_id and fait_le is null; else perform prive.prevoir_menages(u); end if;
+end $$;
+
+-- ---------- réservé au serveur : functions/calendriers ----------
+create function public.sp_cal_ajouter(p_user uuid, p_logement text, p_site text, p_url text) returns uuid language plpgsql volatile security definer set search_path = '' as $$
+declare i uuid;
+begin
+  if not exists (select 1 from public.vues where user_id = p_user and logement = p_logement) or (select count(*) from public.calendriers where user_id = p_user) >= 60 then return null; end if;
+  insert into public.calendriers (user_id, logement, site, url, lu_le) values (p_user, p_logement, p_site, p_url, now())
+    on conflict (user_id, logement, url) do update set lu_le = now() returning id into i;
+  return i;
+end $$;
+-- ceux qu'il est temps de relire : une heure après la dernière fois, une minute si le propriétaire insiste. Le ménage ne fait relire que ses logements.
+create function public.sp_cal_a_lire(p_user uuid, p_jeton text, p_code text, p_force boolean) returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare v record; u uuid := p_user; lg text[]; r jsonb;
+begin
+  if u is null then
+    v := prive.verifier(p_jeton, p_code); if v.etat <> 'ok' or (v.l).role <> 'menage' then return '[]'; end if;
+    u := (v.l).user_id; lg := (v.l).logements;
+  end if;
+  with a as (select id from public.calendriers k where k.user_id = u and (lg is null or k.logement = any (lg))
+      and (k.lu_le is null or k.lu_le < now() - case when p_force then interval '1 minute' else interval '1 hour' end) order by k.lu_le nulls first limit 25 for update skip locked),
+    b as (update public.calendriers k set lu_le = now() from a where k.id = a.id returning k.id, k.url, k.site)
+  select jsonb_agg(jsonb_build_object('id', b.id, 'url', b.url, 'site', b.site)) into r from b;
+  return coalesce(r, '[]');
+end $$;
+-- range ce qui vient d'être lu. Vrai si quelque chose a changé.
+create function public.sp_cal_poser(p_id uuid, p_sejours jsonb, p_erreur text) returns boolean language plpgsql volatile security definer set search_path = '' as $$
+declare k public.calendriers; e record; x public.liens; vus uuid[] := '{}'; change boolean := false; auj date := prive.aujourdhui();
+begin
+  select * into k from public.calendriers where id = p_id; if not found then return false; end if;
+  -- un seul calendrier à la fois par logement : deux sites peuvent annoncer le même séjour
+  perform pg_advisory_xact_lock(hashtextextended(k.user_id::text || k.logement, 0));
+  select * into k from public.calendriers where id = p_id for update; if not found then return false; end if;
+  if p_erreur is not null then update public.calendriers set erreur = left(p_erreur, 40) where id = p_id; return k.erreur is distinct from p_erreur; end if;
+  change := k.erreur is not null; update public.calendriers set erreur = null, ok_le = now() where id = p_id;
+  for e in select * from jsonb_to_recordset(p_sejours) as t (uid text, du date, au date, sur boolean, nom text, resa text) order by du limit 200 loop
+    continue when e.uid is null or e.du is null or e.au is null or e.au <= e.du or e.au < auj;
+    select * into x from public.liens l where l.calendrier_id = p_id and l.uid = e.uid;
+    -- certains sites changent le numéro à chaque lecture : les mêmes dates font foi
+    if not found then select * into x from public.liens l where l.calendrier_id = p_id and l.du = e.du and l.au = e.au and l.id <> all (vus)
+      and not exists (select 1 from jsonb_array_elements(p_sejours) z where z->>'uid' = l.uid) limit 1; end if;
+    if found then
+      vus := vus || x.id;
+      if (x.uid, x.du, x.au, x.sur, x.resa) is distinct from (e.uid, e.du, e.au, e.sur, e.resa) or x.absent_le is not null then
+        change := true;
+        update public.liens set uid = e.uid, du = e.du, au = e.au, sur = e.sur, resa = e.resa, absent_le = null, nom = case when nom = '' then left(coalesce(e.nom, ''), 40) else nom end where id = x.id;
+        -- le ménage suit, sauf si le propriétaire l'a déjà mis un autre jour
+        if x.au <> e.au then update public.missions set jour = e.au where sejour_id = x.id and fait_le is null and jour = x.au; end if;
+      end if;
+      continue;
+    end if;
+    -- le même séjour, déjà noté à la main ou annoncé par un autre site : le site qui en est sûr l'emporte
+    select * into x from public.liens l where l.user_id = k.user_id and l.role = 'locataire' and not l.ecarte and k.logement = any (l.logements) and l.du = e.du and l.au = e.au limit 1;
+    if found then
+      if e.sur and x.calendrier_id is not null and x.calendrier_id <> p_id and not x.sur then
+        update public.liens set calendrier_id = p_id, uid = e.uid, sur = true, resa = e.resa, absent_le = null, nom = case when nom = '' then left(coalesce(e.nom, ''), 40) else nom end where id = x.id; vus := vus || x.id; change := true;
+      end if;
+      continue;
+    end if;
+    -- des dates fermées par-dessus un séjour connu : c'est l'écho d'un autre calendrier
+    continue when not e.sur and exists (select 1 from public.liens l where l.user_id = k.user_id and l.role = 'locataire' and not l.ecarte and l.absent_le is null and k.logement = any (l.logements) and l.du < e.au and l.au > e.du);
+    insert into public.liens (user_id, jeton, role, nom, logements, du, au, calendrier_id, uid, sur, resa)
+      values (k.user_id, prive.jeton(), 'locataire', left(coalesce(e.nom, ''), 40), array[k.logement], e.du, e.au, p_id, e.uid, e.sur, e.resa) returning * into x;
+    vus := vus || x.id; change := true;
+  end loop;
+  -- ce qui a disparu : on attend deux heures et une deuxième lecture avant de l'effacer, un site peut se tromper. Un séjour commencé reste.
+  delete from public.missions where fait_le is null and sejour_id in (select id from public.liens l where l.calendrier_id = p_id and l.du > auj and l.id <> all (vus) and l.absent_le < now() - interval '2 hours');
+  delete from public.liens l where l.calendrier_id = p_id and l.du > auj and l.id <> all (vus) and l.absent_le < now() - interval '2 hours'; if found then change := true; end if;
+  update public.liens l set absent_le = now() where l.calendrier_id = p_id and l.du > auj and l.id <> all (vus) and l.absent_le is null; if found then change := true; end if;
+  perform prive.prevoir_menages(k.user_id);
+  return change;
+end $$;
+
 -- ---------- avec un lien, sans compte ----------
 create function public.sp_ouvrir(p_jeton text, p_code text default null) returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare v record; l public.liens;
@@ -229,7 +353,7 @@ begin
   return jsonb_build_object('etat', 'ok', 'role', l.role, 'nom', l.nom, 'langue', l.langue, 'du', l.du, 'au', l.au,
     'logements', coalesce((select jsonb_agg(jsonb_build_object('id', w.logement, 'vue', w.vue,
         -- le ménage voit la date de la prochaine arrivée, jamais le nom
-        'arrivee', case when l.role = 'menage' then (select min(s.du) from public.liens s where s.user_id = l.user_id and s.role = 'locataire' and s.au is not null and w.logement = any (s.logements) and s.du >= prive.aujourdhui()) end)
+        'arrivee', case when l.role = 'menage' then (select min(s.du) from public.liens s where s.user_id = l.user_id and s.role = 'locataire' and s.au is not null and not s.ecarte and s.absent_le is null and w.logement = any (s.logements) and s.du >= prive.aujourdhui()) end)
         order by array_position(l.logements, w.logement))
       from public.vues w where w.user_id = l.user_id and w.role = l.role and w.logement = any (l.logements)), '[]'),
     'missions', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'logement', m.logement, 'jour', m.jour, 'avant', m.avant, 'fait', m.fait_le is not null) order by m.jour)
@@ -299,5 +423,7 @@ end $$;
 revoke execute on all functions in schema prive from public, anon, authenticated;
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function public.sp_compte(), public.sp_ecrire(integer, jsonb, jsonb), public.sp_lien(jsonb), public.sp_lien_couper(uuid), public.sp_lien_renouveler(uuid),
-  public.sp_mission(jsonb), public.sp_mission_supprimer(uuid), public.sp_demande_traitee(uuid, boolean), public.sp_photo_ajouter(text, text), public.sp_photo(text), public.sp_supprimer_compte() to authenticated;
+  public.sp_mission(jsonb), public.sp_mission_supprimer(uuid), public.sp_demande_traitee(uuid, boolean), public.sp_photo_ajouter(text, text), public.sp_photo(text), public.sp_supprimer_compte(),
+  public.sp_calendrier_retirer(uuid), public.sp_sejour_ecarter(uuid, boolean) to authenticated;
 grant execute on function public.sp_ouvrir(text, text), public.sp_photo_lien(text, text, text), public.sp_demander(text, text, jsonb), public.sp_cocher(text, text, text, boolean), public.sp_pret(text, text, uuid), public.sp_trouve(text, text, text, text) to anon, authenticated;
+grant execute on function public.sp_cal_ajouter(uuid, text, text, text), public.sp_cal_a_lire(uuid, text, text, boolean), public.sp_cal_poser(uuid, jsonb, text) to service_role;
