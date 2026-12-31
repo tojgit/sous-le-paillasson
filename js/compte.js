@@ -15,17 +15,17 @@ const empreintes=new Map(),refusees=new Set(),oublie=new Set();
 const octets=d=>Uint8Array.from(atob(d.slice(d.indexOf(',')+1)),c=>c.charCodeAt(0));
 /* les données du propriétaire, même pendant qu'il regarde l'aperçu d'un locataire */
 const MOI=()=>ENTIER||S;
-const vraies=()=>MOI().objets.map(o=>o.photo).filter(d=>d&&d!==1&&!empreintes.has(d));
+const vraies=()=>porteurs(MOI()).map(o=>o.photo).filter(d=>d&&d!==1&&!empreintes.has(d));
 async function hacher(){for(let l;(l=vraies()).length;)for(const d of l){const h=await crypto.subtle.digest('SHA-256',octets(d));empreintes.set(d,[...new Uint8Array(h)].slice(0,20).map(x=>x.toString(16).padStart(2,'0')).join(''))}}
 /* ce qu'un logement garde dans le compte ; les séjours et les accès sont dans la base */
 const CHAMPS=['type','infos','taches','depart','modes','top','sortie'];
 const proDe=()=>Object.fromEntries(MOI().maisons.map(m=>{const l=G.l[m.id]||neufL();return[m.id,Object.fromEntries(CHAMPS.map(k=>[k,l[k]]))]}));
 /* l'état d'ici tel qu'il est écrit dans le compte : photos remplacées par leur empreinte */
 const part=x=>idK(x.piece)?{...x,piece:racine(x.piece),chez:idK(x.piece)}:x;
-function nuage(c){const avant=new Map((c.base&&c.base.objets||[]).map(o=>[o.id,o]));
+function nuage(c){const avant=new Map((c.base?porteurs(c.base):[]).map(o=>[o.id,o]));
  const ph=o=>{const d=o.photo,a=avant.get(o.id);if(d&&d!==1){const h=empreintes.get(d);return refusees.has(h)?null:h}return d===1?(a&&a.photo)||null:c.attente[o.id+'.photo']||null};
  const{pieces,perso,maisons,salles,retouches}=MOI();
- return copie({vv:VV,objets:MOI().objets.map(part).map(o=>({...o,photo:ph(o)})),pieces,perso,maisons,salles,retouches,pro:proDe()})}
+ return copie({vv:VV,objets:MOI().objets.map(part).map(o=>({...o,photo:ph(o)})),pieces,perso,maisons:maisons.map(({photo,...m})=>{const h=ph({id:m.id,photo});return h?{...m,photo:h}:m}),salles,retouches,pro:proDe()})}
 /* A = état commun, L = ici, D = compte. Ce qui n'a pas bougé ici suit le compte. */
 const PLACE=['piece','chez','precis','avant','date'];
 function fusion(A,L,D){A=A||{};const l=(x,k)=>x&&Array.isArray(x[k])?x[k]:[],idx=(x,k)=>new Map(l(x,k).map(o=>[o.id,o]));
@@ -46,9 +46,9 @@ function vuesDe(M){const r=[],chez=x=>{const i=x.chez||'',s=M.salles.find(q=>q.i
     pro:{type:p.type||'court',infos:inf,modes,sortie:p.sortie,...(role==='locataire'?{depart:p.depart||[],top:(p.top||[]).filter(i=>la.has(i))}:role==='menage'?{taches:p.taches||{}}:{})}})})}}
  return r}
 /* met l'état M du compte à la place de celui d'ici, en gardant les photos déjà là */
-function poserNuage(M,c){const ici=new Map(S.objets.map(o=>[o.id,o])),connues=new Map([...empreintes].map(([d,h])=>[h,d])),avant=new Map(nuage(c).objets.map(o=>[o.id,o])),voulu=new Map(M.objets.map(o=>[o.id,o]));
+function poserNuage(M,c){const ici=new Map(porteurs(S).map(o=>[o.id,o])),connues=new Map([...empreintes].map(([d,h])=>[h,d])),avant=new Map(porteurs(nuage(c)).map(o=>[o.id,o])),voulu=new Map(porteurs(M).map(o=>[o.id,o]));
  const n=lire({...M,v:3,mode:'clair',vue:S.vue,objets:M.objets.map(o=>({...o,photo:null}))});if(!n)return false;const attente={};
- for(const o of n.objets){const h=voulu.get(o.id).photo||null,a=ici.get(o.id);if(a&&(avant.get(o.id).photo||null)===h&&a.photo)o.photo=a.photo;else if(h&&connues.has(h))o.photo=connues.get(h);else if(/^[0-9a-f]{40}$/.test(h))attente[o.id+'.photo']=h}
+ for(const o of porteurs(n)){const h=voulu.get(o.id).photo||null,a=ici.get(o.id);if(a&&(avant.get(o.id).photo||null)===h&&a.photo)o.photo=a.photo;else if(h&&connues.has(h))o.photo=connues.get(h);else if(/^[0-9a-f]{40}$/.test(h))attente[o.id+'.photo']=h}
  const vides=new Map(Object.entries(G.l));G.l={};for(const m of n.maisons)G.l[m.id]=Object.assign(neufL(),{sejours:(vides.get(m.id)||{}).sejours||[],affiche:(vides.get(m.id)||{}).affiche||null},M.pro[m.id]);
  S=n;c.attente=attente;return true}
 /* on ne change rien sous les doigts : pas pendant une saisie, une fiche ouverte ou un « Annuler » */
@@ -94,12 +94,12 @@ function recevoir(D){G.brut={liens:D.liens,missions:D.missions,demandes:D.demand
  G.demandes=D.demandes.map(d=>({...d,l:d.logement})).filter(d=>G.l[d.l]);G.trouve=(D.reponses||[]).map(r=>({l:r.logement,cle:r.cle,n:r.n})).filter(r=>G.l[r.l]);ecrireJ(CLEG,G);
  return av!==etat_()}
 /* envoie les photos que le compte n'a pas encore ; vrai si l'une d'elles est refusée : l'objet part sans elle */
-async function televerser(M,D,u){const la=new Set(D.objets.map(o=>o.photo)),parH=new Map([...empreintes].map(([d,h])=>[h,d]));let refus=false;
- for(const h of new Set(M.objets.map(o=>o.photo).filter(h=>h&&!la.has(h)&&parH.has(h)))){const d=parH.get(h);if(d.length>=4e5||!await rpc('sp_photo_ajouter',{p_id:h,p_image:d})){refusees.add(h);refus=true}fini(u)}
+async function televerser(M,D,u){const la=new Set(porteurs(D).map(o=>o.photo)),parH=new Map([...empreintes].map(([d,h])=>[h,d]));let refus=false;
+ for(const h of new Set(porteurs(M).map(o=>o.photo).filter(h=>h&&!la.has(h)&&parH.has(h)))){const d=parH.get(h);if(d.length>=4e5||!await rpc('sp_photo_ajouter',{p_id:h,p_image:d})){refusees.add(h);refus=true}fini(u)}
  if(refus)mot('Des photos ne tiennent pas dans votre compte : elles restent sur cet appareil',null,null,6000);return refus}
 async function telecharger(u){let n=0;for(const[k,h]of Object.entries(lireC()?.attente||{})){if(oublie.has(h))continue;
   const d=await rpc('sp_photo',{p_id:h});fini(u);if(!d||!PHOTO.test(d)){oublie.add(h);continue}
-  const o=MOI().objets.find(o=>o.id+'.photo'===k),c=lireC();if(!c||c.u!==u)return;if(c.attente[k]!==h)continue;
+  const o=porteurs(MOI()).find(o=>o.id+'.photo'===k),c=lireC();if(!c||c.u!==u)return;if(c.attente[k]!==h)continue;
   if(o&&!o.photo){empreintes.set(d,h);o.photo=d;n++;garder(false);await file}delete c.attente[k];ecrireC(c)}
  if(n&&calme())redessiner()}
 /* une action qui a besoin du réseau tout de suite : créer un lien, couper un accès… */
@@ -117,7 +117,7 @@ function erreurCompte(e){const c=e&&e.code||'';return c==='otp_expired'?'Ce code
 let vueC='';
 /* la page de connexion : c'est l'accueil quand personne n'est connecté */
 function connexion(){const c=lireC(),m=lireJ(CLE_MAIL),att=m&&Date.now()-m.t<36e5?m.mail:null,code=att&&vueC!=='mail';
- corps('pConnexion',`${seuil('Bienvenue')}<div class="accueil"><h2>Sous le paillasson</h2><p>Les infos de votre logement, pour vos locataires et le ménage, dans leur langue.</p></div>`+(code?
+ corps('pConnexion',`<div class="entree">${lueurM()}</div><div class="accueil"><p class="nomA">Sous le paillasson</p><h2>Tout savoir<br>sur la maison</h2><p>Le plan, les objets et les infos de votre logement, pour vos locataires et le ménage, dans leur langue.</p></div>`+(code?
   `<p class="intro" style="margin-top:20px">Un e-mail vient de partir vers <b style="overflow-wrap:anywhere">${esc(att)}</b>. Touchez le lien qu'il contient, ou recopiez le code s'il y en a un. Regardez aussi dans les indésirables.</p><label class="lab" for="fCode">Le code reçu</label><input class="champ codeC" id="fCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10"><p class="faute" id="faute" role="alert"></p><button class="plein j large" id="bValide">Me connecter</button><button class="plein l large" id="bAutre">Changer d'adresse ou renvoyer</button>`:
   `<label class="lab" for="fMail" style="margin-top:24px">Votre adresse e-mail</label><input class="champ" type="email" id="fMail" autocomplete="email" inputmode="email" placeholder="camille@exemple.fr" value="${esc(att||c&&c.mail||'')}"><p class="faute" id="faute" role="alert"></p><button class="plein j large" id="bMail">Recevoir l'e-mail de connexion</button><p class="note">Pas de mot de passe. Le compte est créé à la première connexion.</p>`)+
   `<p class="note" style="margin-top:22px">Vous êtes locataire ? Ouvrez le lien envoyé par le propriétaire.</p><p class="note"><a href="confidentialite.html" style="color:inherit">Confidentialité</a></p>`)}
@@ -136,5 +136,5 @@ async function deconnecter(sur){if(!sur){attends('bDeco',true);const ok=await sy
 function confirmerSuppr(){$('compte').innerHTML=`<p class="intro"><b>Supprimer votre compte ?</b></p><p class="intro">Vos logements, vos objets, vos photos et tous les liens envoyés seront effacés. C'est définitif.</p><button class="plein j large" id="bGarde">Garder mon compte</button><button class="plein l large r" id="bSuppr2">Supprimer définitivement</button>`}
 async function supprimerCompte(){attends('bSuppr2',true);try{if(enCours)await enCours;clearTimeout(minuterie);await rpc('sp_supprimer_compte');try{await sb.auth.signOut({scope:'local'})}catch(e){}moi=null;viderIci();ouvrirPro();mot('Compte supprimé')}catch(e){attends('bSuppr2',false);mot(erreurCompte(e))}}
 /* une autre fenêtre de l'appli a changé quelque chose : on reprend sa version */
-async function recharger(){let n=null;try{n=lire(JSON.parse(localStorage.getItem(CLE)))}catch(e){}if(!n)return;S=n;G=lireJ(CLEG)||G;for(const o of S.objets)if(o.photo===1)o.photo=enBase.get(o.id+'.photo')||1;
+async function recharger(){let n=null;try{n=lire(JSON.parse(localStorage.getItem(CLE)))}catch(e){}if(!n)return;S=n;G=lireJ(CLEG)||G;for(const o of porteurs(S))if(o.photo===1)o.photo=enBase.get(o.id+'.photo')||1;
  if(calme())redessiner()}
