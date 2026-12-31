@@ -5,7 +5,7 @@
 const SB_URL='https://vhdbfeqcxvzsvkwqwfxq.supabase.co',SB_CLE='sb_publishable_Kgigk7-3c3IO5IpoZBG7DQ_cl_bFrv8',CLE_C=CLE+'.compte',CLE_MAIL=CLE+'.code',CLEG=CLE+'.pro',CH=['photo'],VV=1;/* VV : à augmenter quand vuesDe change, pour que tout soit republié */
 const lireJ=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},ecrireJ=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let sb=null,moi=null,essaiSB=0,G=lireJ(CLEG);
-const vide_=()=>({l:{},acces:[],missions:[],demandes:[],coches:{}});if(!G||!G.l)G=vide_();
+const vide_=()=>({l:{},acces:[],missions:[],demandes:[],trouve:[],coches:{}});if(!G||!G.l)G=vide_();if(!G.trouve)G.trouve=[];
 const poserG=(part=true)=>{ecrireJ(CLEG,G);if(part)synchroBientot()};
 const J=x=>JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort((a,b)=>a[0]<b[0]?-1:1)):v);
 const copie=x=>JSON.parse(JSON.stringify(x));
@@ -52,7 +52,7 @@ function poserNuage(M,c){const ici=new Map(S.objets.map(o=>[o.id,o])),connues=ne
  const vides=new Map(Object.entries(G.l));G.l={};for(const m of n.maisons)G.l[m.id]=Object.assign(neufL(),{sejours:(vides.get(m.id)||{}).sejours||[],affiche:(vides.get(m.id)||{}).affiche||null},M.pro[m.id]);
  S=n;c.attente=attente;return true}
 /* on ne change rien sous les doigts : pas pendant une saisie, une fiche ouverte ou un « Annuler » */
-const SAISIES=['pQuoi','pRange','pLieu','pChez','pInfos','pInfoEdit','pTaches','pNeuf','pSejour','pAcc','pMode','pMenage','pCompte'];
+const SAISIES=['pQuoi','pRange','pLieu','pChez','pInfos','pInfoEdit','pTaches','pNeuf','pSejour','pAcc','pMode','pMenage','pCompte','pTournee'];
 const calme=()=>!APERCU&&!porte&&!guide&&!focus&&!($('mot').classList.contains('vue')&&$('mot').querySelector('button'))&&!pile.some(p=>SAISIES.includes(p));
 const redessiner=()=>{ciel();dessiner();const h=pile[pile.length-1];if(h==='pCherche')chercher();else if(h==='pConnexion'||h==='pCompte'){}else if(RENDU[h])$(h).querySelector('.corps')?refaire(h):RENDU[h]()};
 async function client(){if(sb)return sb;
@@ -81,14 +81,14 @@ async function tour(u){let D=await lireCompte(u),c,envoi,M;
  if(!change||calme())aPoser=false;if(J(N)!==J(envoi))encore=true;await telecharger(u)}
 /* les liens, les ménages et les demandes de la base, rangés comme les écrans les attendent. Les jours sont comptés à partir d'aujourd'hui. */
 const midi=x=>new Date(x+'T12:00').getTime(),dans_=x=>Math.round((midi(x)-new Date().setHours(12,0,0,0))/JR);
-function recevoir(D){G.brut={liens:D.liens,missions:D.missions,demandes:D.demandes};const av=J([G.acces,G.missions,G.demandes,Object.values(G.l).map(l=>[l.sejours,l.affiche])]);
+function recevoir(D){G.brut={liens:D.liens,missions:D.missions,demandes:D.demandes,reponses:D.reponses||[]};const av=J([G.acces,G.missions,G.demandes,G.trouve,Object.values(G.l).map(l=>[l.sejours,l.affiche])]);
  for(const id in G.l){G.l[id].sejours=[];G.l[id].affiche=null}G.acces=[];
  for(const x of D.liens){const y={id:x.id,nom:x.nom,langue:x.langue,jeton:x.jeton,ouvert:x.ouvert_le};
   if(x.role!=='locataire')G.acces.push({...y,role:x.role,l:x.logements,code:x.code,fin:x.au?dans_(x.au):null});
   else{const l=G.l[x.logements[0]];if(!l)continue;if(!x.du)l.affiche=y;else l.sejours.push({...y,du:dans_(x.du),au:x.au?dans_(x.au):3650,coches:x.coches})}}
  G.missions=D.missions.map(m=>({id:m.id,l:m.logement,acces:m.lien,jour:dans_(m.jour),avant:m.avant,fait:m.fait}));
- G.demandes=D.demandes.map(d=>({...d,l:d.logement})).filter(d=>G.l[d.l]);ecrireJ(CLEG,G);
- return av!==J([G.acces,G.missions,G.demandes,Object.values(G.l).map(l=>[l.sejours,l.affiche])])}
+ G.demandes=D.demandes.map(d=>({...d,l:d.logement})).filter(d=>G.l[d.l]);G.trouve=(D.reponses||[]).map(r=>({l:r.logement,cle:r.cle,n:r.n})).filter(r=>G.l[r.l]);ecrireJ(CLEG,G);
+ return av!==J([G.acces,G.missions,G.demandes,G.trouve,Object.values(G.l).map(l=>[l.sejours,l.affiche])])}
 /* envoie les photos que le compte n'a pas encore ; vrai si l'une d'elles est refusée : l'objet part sans elle */
 async function televerser(M,D,u){const la=new Set(D.objets.map(o=>o.photo)),parH=new Map([...empreintes].map(([d,h])=>[h,d]));let refus=false;
  for(const h of new Set(M.objets.map(o=>o.photo).filter(h=>h&&!la.has(h)&&parH.has(h)))){const d=parH.get(h);if(d.length>=4e5||!await rpc('sp_photo_ajouter',{p_id:h,p_image:d})){refusees.add(h);refus=true}fini(u)}

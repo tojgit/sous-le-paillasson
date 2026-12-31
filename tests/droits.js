@@ -15,7 +15,7 @@ const assert = require('assert');
     await rpc(B, 'sp_ecrire', { p_version: 0, p_donnees: {}, p_vues: vues('l1') });
   });
   await ok('aucune table n\'est lisible, ni sans compte ni avec', async () => {
-    for (const t of ['comptes', 'vues', 'liens', 'missions', 'coches', 'demandes', 'photos']) for (const q of [null, A]) { await refuse(comme(q, `select * from public.${t}`)); await refuse(comme(q, `delete from public.${t}`)); }
+    for (const t of ['comptes', 'vues', 'liens', 'missions', 'coches', 'demandes', 'photos', 'reponses']) for (const q of [null, A]) { await refuse(comme(q, `select * from public.${t}`)); await refuse(comme(q, `delete from public.${t}`)); }
     await refuse(comme(A, 'select prive.jeton()'));
   });
   await ok('sans connexion, aucune fonction du propriétaire', async () => {
@@ -56,6 +56,17 @@ const assert = require('assert');
     await d('Fer'); await d('fer'); assert.equal((await rpc(A, 'sp_compte')).demandes.find(x => x.txt === 'Fer').n, 2); assert.equal(await d('Fer', 'l2'), 'refuse');
     for (let i = 0; i < 19; i++) assert.equal(await d('objet ' + i), 'ok'); assert.equal(await d('de trop'), 'trop');
   });
+  await ok('fiches ouvertes : comptées une fois par jour, sans dire par qui, et seulement ce que le lien montre', async () => {
+    const vue = { s: { objets: [{ id: 'o1', nom: 'Fer' }] }, pro: { infos: { wifi: { txt: 'x' } } } }, tous = ['l1', 'l2'].flatMap(l => ['locataire', 'menage'].map(role => ({ logement: l, role, vue: role === 'menage' ? { ...vue, pro: { infos: {} } } : { ...vue, photo: ph } })));
+    const c0 = await rpc(A, 'sp_compte'); await rpc(A, 'sp_ecrire', { p_version: c0.version, p_donnees: c0.donnees, p_vues: tous });
+    const f = (l, cle, code = null, log = 'l1') => rpc(null, 'sp_trouve', { p_jeton: l.jeton, p_code: code, p_logement: log, p_cle: cle }), lu = async u => (await rpc(u, 'sp_compte')).reponses;
+    assert.deepEqual(await lu(A), []); assert.equal(await f(loc, 'o1'), 'ok'); assert.equal(await f(loc, 'o1'), 'ok'); assert.equal(await f(loc, 'i:wifi'), 'ok'); assert.equal(await f(men, 'o1', men.code), 'ok');
+    assert.deepEqual(await lu(A), [{ logement: 'l1', cle: 'o1', n: 2 }, { logement: 'l1', cle: 'i:wifi', n: 1 }]); assert.deepEqual(await lu(B), []);
+    for (const [l, cle, code, log] of [[loc, 'inventé'], [loc, 'i:disj'], [loc, null], [loc, 'o1', null, 'l2'], [men, 'i:wifi', men.code]]) assert.equal(await f(l, cle, code, log), 'refuse');
+    assert.equal(await f(men, 'o1'), 'code'); assert.equal(await f({ jeton: 'x' }, 'o1'), 'inconnu');
+    await db.query(`insert into public.reponses (user_id, logement, cle, lien_id, jour) select $1, 'l1', 'x' || i, $2, prive.aujourdhui() from generate_series(1, 38) i`, [A, loc.id]); assert.equal(await f(loc, 'o1', null), 'trop');
+    await db.query(`update public.reponses set jour = jour - 40 where cle like 'x%'`); assert.equal((await lu(A)).length, 2); await db.query(`update public.reponses set jour = jour - 30 where cle like 'x%'`); await lu(A); assert.equal((await db.query('select count(*)::int n from public.reponses')).rows[0].n, 3);
+  });
   await ok('photos : celles de la vue seulement', async () => {
     await rpc(A, 'sp_photo_ajouter', { p_id: ph, p_image: img }); await rpc(A, 'sp_photo_ajouter', { p_id: ph2, p_image: img });
     assert.equal(await rpc(null, 'sp_photo_lien', { p_jeton: loc.jeton, p_code: null, p_id: ph }), img); assert.equal(await rpc(null, 'sp_photo_lien', { p_jeton: loc.jeton, p_code: null, p_id: ph2 }), null);
@@ -70,7 +81,7 @@ const assert = require('assert');
     await rpc(A, 'sp_lien_couper', { p_id: men.id }); assert.equal((await rpc(null, 'sp_ouvrir', { p_jeton: men.jeton, p_code: men.code })).etat, 'inconnu');
   });
   await ok('supprimer son compte efface tout, et seulement le sien', async () => {
-    await rpc(A, 'sp_supprimer_compte'); for (const t of ['comptes', 'vues', 'liens', 'missions', 'coches', 'demandes', 'photos']) assert.equal((await db.query(`select count(*)::int n from public.${t} ${t === 'coches' ? '' : `where user_id = '${A}'`}`)).rows[0].n, 0, t);
+    await rpc(A, 'sp_supprimer_compte'); for (const t of ['comptes', 'vues', 'liens', 'missions', 'coches', 'demandes', 'photos', 'reponses']) assert.equal((await db.query(`select count(*)::int n from public.${t} ${t === 'coches' ? '' : `where user_id = '${A}'`}`)).rows[0].n, 0, t);
     assert(await rpc(B, 'sp_compte'));
   });
   console.log(n + ' essais des droits, 0 échec'); process.exit(0);

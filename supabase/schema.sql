@@ -2,7 +2,7 @@
 -- Aucune table n'est lisible directement : l'appli ne passe que par les fonctions sp_… ci-dessous.
 --   propriétaire connecté : sp_compte, sp_ecrire, sp_lien, sp_lien_couper, sp_lien_renouveler, sp_mission, sp_mission_supprimer,
 --                           sp_demande_traitee, sp_photo_ajouter, sp_photo, sp_supprimer_compte
---   avec un lien, sans compte : sp_ouvrir, sp_photo_lien, sp_demander, sp_cocher, sp_pret
+--   avec un lien, sans compte : sp_ouvrir, sp_photo_lien, sp_demander, sp_cocher, sp_pret, sp_trouve
 -- Un lien ne donne que la « vue » que le propriétaire a publiée pour ce rôle : les objets privés n'y sont jamais écrits.
 
 create table public.comptes (
@@ -62,6 +62,17 @@ create table public.demandes (
 );
 create index demandes_user on public.demandes (user_id) where traitee_le is null;
 create index demandes_lien on public.demandes (lien_id, cree_le);
+-- les fiches ouvertes avec un lien, une fois par jour : le propriétaire n'en voit que le total
+create table public.reponses (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.comptes (user_id) on delete cascade,
+  logement text not null check (length(logement) <= 40),
+  cle text not null check (length(cle) between 1 and 60),
+  lien_id uuid references public.liens (id) on delete set null,
+  jour date not null,
+  unique (lien_id, logement, cle, jour)
+);
+create index reponses_user on public.reponses (user_id, jour);
 create table public.photos (
   user_id uuid not null references public.comptes (user_id) on delete cascade,
   id text not null check (id ~ '^[0-9a-f]{40}$'),
@@ -77,7 +88,8 @@ alter table public.missions enable row level security;
 alter table public.coches enable row level security;
 alter table public.demandes enable row level security;
 alter table public.photos enable row level security;
-revoke all on public.comptes, public.vues, public.liens, public.missions, public.coches, public.demandes, public.photos from anon, authenticated;
+alter table public.reponses enable row level security;
+revoke all on public.comptes, public.vues, public.liens, public.missions, public.coches, public.demandes, public.photos, public.reponses from anon, authenticated;
 
 -- ---------- outils internes, dans un schéma que l'API n'expose pas ----------
 create schema prive;
@@ -121,10 +133,13 @@ begin
   delete from public.liens where user_id = u and role <> 'menage' and au < prive.aujourdhui() - 30;
   delete from public.demandes where user_id = u and traitee_le < now() - interval '30 days';
   delete from public.missions where user_id = u and jour < prive.aujourdhui() - 60;
+  delete from public.reponses where user_id = u and jour < prive.aujourdhui() - 60;
   select jsonb_build_object('version', c.version, 'donnees', c.donnees,
     'liens', coalesce((select jsonb_agg(prive.lien_json(l) order by l.du nulls first, l.cree_le) from public.liens l where l.user_id = u), '[]'),
     'missions', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'logement', m.logement, 'lien', m.lien_id, 'jour', m.jour, 'avant', m.avant, 'fait', m.fait_le is not null) order by m.jour) from public.missions m where m.user_id = u and m.jour >= prive.aujourdhui() - 7), '[]'),
-    'demandes', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'logement', d.logement, 'type', d.type, 'txt', d.txt, 'orig', d.orig, 'langue', d.langue, 'piece', d.piece, 'qui', d.qui, 'n', d.n, 'le', d.cree_le) order by d.cree_le desc) from public.demandes d where d.user_id = u and d.traitee_le is null), '[]'))
+    'demandes', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'logement', d.logement, 'type', d.type, 'txt', d.txt, 'orig', d.orig, 'langue', d.langue, 'piece', d.piece, 'qui', d.qui, 'n', d.n, 'le', d.cree_le) order by d.cree_le desc) from public.demandes d where d.user_id = u and d.traitee_le is null), '[]'),
+    'reponses', coalesce((select jsonb_agg(jsonb_build_object('logement', x.logement, 'cle', x.cle, 'n', x.n) order by x.n desc, x.cle) from
+      (select r.logement, r.cle, count(*) as n from public.reponses r where r.user_id = u and r.jour > prive.aujourdhui() - 30 group by 1, 2) x), '[]'))
   into r from public.comptes c where c.user_id = u;
   return r;
 end $$;
@@ -267,9 +282,22 @@ begin
   return 'ok';
 end $$;
 
+-- une fiche vient d'être ouverte. Seulement une fiche que ce lien peut voir, une fois par jour, quarante au plus.
+create function public.sp_trouve(p_jeton text, p_code text, p_logement text, p_cle text) returns text language plpgsql volatile security definer set search_path = '' as $$
+declare v record; l public.liens; w jsonb;
+begin
+  v := prive.verifier(p_jeton, p_code); l := v.l; if v.etat <> 'ok' then return v.etat; end if;
+  select x.vue into w from public.vues x where x.user_id = l.user_id and x.role = l.role and x.logement = p_logement and x.logement = any (l.logements);
+  if w is null or p_cle is null or not (case when p_cle like 'i:%' then coalesce(w->'pro'->'infos' ? substr(p_cle, 3), false)
+    else coalesce(w->'s'->'objets' @> jsonb_build_array(jsonb_build_object('id', p_cle)), false) end) then return 'refuse'; end if;
+  if (select count(*) from public.reponses r where r.lien_id = l.id and r.jour = prive.aujourdhui()) >= 40 then return 'trop'; end if;
+  insert into public.reponses (user_id, logement, cle, lien_id, jour) values (l.user_id, p_logement, p_cle, l.id, prive.aujourdhui()) on conflict do nothing;
+  return 'ok';
+end $$;
+
 -- ---------- qui peut appeler quoi ----------
 revoke execute on all functions in schema prive from public, anon, authenticated;
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function public.sp_compte(), public.sp_ecrire(integer, jsonb, jsonb), public.sp_lien(jsonb), public.sp_lien_couper(uuid), public.sp_lien_renouveler(uuid),
   public.sp_mission(jsonb), public.sp_mission_supprimer(uuid), public.sp_demande_traitee(uuid, boolean), public.sp_photo_ajouter(text, text), public.sp_photo(text), public.sp_supprimer_compte() to authenticated;
-grant execute on function public.sp_ouvrir(text, text), public.sp_photo_lien(text, text, text), public.sp_demander(text, text, jsonb), public.sp_cocher(text, text, text, boolean), public.sp_pret(text, text, uuid) to anon, authenticated;
+grant execute on function public.sp_ouvrir(text, text), public.sp_photo_lien(text, text, text), public.sp_demander(text, text, jsonb), public.sp_cocher(text, text, text, boolean), public.sp_pret(text, text, uuid), public.sp_trouve(text, text, text, text) to anon, authenticated;

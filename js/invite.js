@@ -51,6 +51,11 @@ nouvelle('pMission','',()=>{const m=INV.missions.find(x=>x.id===MI);if(!m)return
  ${m.fait?'':`<button class="plein j large" style="margin-top:22px" data-m-fini>${t('Le logement est prêt')}</button>`}<button class="plein l large" data-h-souci>${t('Signaler un problème')}</button>`)});
 
 /* ================= gestes ================= */
+/* une réponse trouvée ici, c'est une question de moins au propriétaire : on compte la fiche ouverte, une fois par jour, sans rien afficher */
+const TROUVES=new Set();
+function trouve_(c){if(COTE==='pro'||APERCU||!INV)return;const l=logis(),k=[l,c,dISO(0)].join('|');if(TROUVES.has(k))return;TROUVES.add(k);api('sp_trouve',{p_logement:l,p_cle:c}).catch(()=>TROUVES.delete(k))}
+/* depuis une info, « Me montrer où c'est » répond à la même question : pas compté deux fois */
+{const _o=ouvrirObjet;ouvrirObjet=(id,rapide)=>{const suite=pile[pile.length-1]==='pInfo';if(!suite)trouve_(id);return _o(id,rapide)}}
 const sansRien=()=>mot('Aperçu : rien n\'est envoyé');
 /* envoie au propriétaire ; vrai si c'est bien arrivé */
 async function envoyer(f,args){if(APERCU){sansRien();return false}try{const r=await api(f,args);if(r==='ok')return true;if(r==='trop')mot(t('Vous avez déjà envoyé beaucoup de demandes aujourd\'hui'));else if(['ferme','inconnu','code','faux','bloque'].includes(r))rafraichir();else mot(t('Pas de réseau, réessayez dans un instant'))}catch(e){mot(t('Pas de réseau, réessayez dans un instant'))}return false}
@@ -58,7 +63,7 @@ async function basculeCoche(c,p){const la=coche(c);INV.coches=la?INV.coches.filt
 async function demander(x){const f=enFr(x);if(await envoyer('sp_demander',{p:{type:'cherche',logement:logis(),txt:(f||maj(x)).slice(0,60),orig:LG!=='fr'?x.slice(0,60):'',langue:LG,piece:''}}))mot(t('Demande envoyée'))}
 Object.assign(ACTES,{
  hLangue(v){LG=v;garderI();monter(logis());textes();dessiner();refaire(ACCUEIL[COTE])},
- hChercher(){$('q').value='';page('pCherche');chercher();setTimeout(()=>$('q').focus(),350)},hObjet(v){ouvrirObjet(v)},hInfo(v){IL=v;page('pInfo')},hAilleurs(v,b){if(v!==logis()){monter(v);dessiner()}IL=b.dataset.k;page('pInfo')},hMaison(){fermerPages();dessiner()},
+ hChercher(){$('q').value='';page('pCherche');chercher();setTimeout(()=>$('q').focus(),350)},hObjet(v){ouvrirObjet(v)},hInfo(v){IL=v;page('pInfo');trouve_('i:'+v)},hAilleurs(v,b){if(v!==logis()){monter(v);dessiner()}IL=b.dataset.k;page('pInfo');trouve_('i:'+IL)},hMaison(){fermerPages();dessiner()},
  hAccueil(){if(focus)rentrer();if(COTE==='men'&&MI){pile=['pMen'];return page('pMission')}pile=[];page(ACCUEIL[COTE])},
  hCopie(){copier(LO().infos.wifi.txt,t('Mot de passe copié'))},hCoche(v){basculeCoche(v,'pHote')},mCoche(v){basculeCoche(v,'pMission')},
  hSouci(){SOU={piece:'',txt:''};page('pSouci');haut('pSouci')},hPiece(v){SOU={piece:v,txt:$('tSouci').value};refaire('pSouci')},

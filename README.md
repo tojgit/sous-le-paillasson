@@ -11,6 +11,7 @@ Des pages statiques, sans étape de construction. Les scripts partagent le même
 | `js/moteur.js` | la maison dessinée, les pièces, les objets, la recherche |
 | `js/compte.js` | connexion par code, synchronisation, et `vuesDe` : ce que chaque rôle a le droit de voir |
 | `js/pro.js` | les écrans du propriétaire |
+| `js/tournee.js` | la préparation en photos : une pièce après l'autre, un placard à la fois |
 | `js/invite.js` | les écrans d'un lien ouvert, l'aperçu du propriétaire, le démarrage |
 
 ## Les données
@@ -19,6 +20,8 @@ les fonctions `sp_…`. Le propriétaire publie avec son compte une « vue » pa
 Si `vuesDe` change, augmenter `VV` dans `js/compte.js` : tout est republié à la prochaine ouverture.
 
 L'adresse d'un lien finit par `#` et 128 bits au hasard. Le lien d'un séjour se ferme le lendemain du départ. L'accès ménage demande en plus un code (cinq erreurs : quinze minutes d'attente).
+
+Chaque fiche ouverte par un visiteur est comptée une fois par jour et par lien (`sp_trouve`, table `reponses`). Le propriétaire ne reçoit que des totaux sur trente jours.
 
 ## Essais
 `npm install`, puis `npm test` : les droits, sur une vraie base PostgreSQL en mémoire, puis l'appli entière dans un navigateur, branchée sur cette même base.
