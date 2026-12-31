@@ -159,6 +159,16 @@ Sortir les poubelles|Take the rubbish out|Sacar la basura|Müll hinausbringen|Le
 Passer l'aspirateur|Vacuum|Pasar la aspiradora|Staubsaugen|Aspirar
 Vérifier qu'il ne manque aucun jeu|Check that no game is missing|Comprobar que no falte ningún juego|Prüfen, ob alle Spiele da sind|Verificar se não falta nenhum jogo
 Laver le sol|Mop the floor|Fregar el suelo|Boden wischen|Lavar o chão
+Assiettes et bols|Plates and bowls|Platos y cuencos|Teller und Schüsseln|Pratos e tigelas
+Verres et tasses|Glasses and mugs|Vasos y tazas|Gläser und Tassen|Copos e chávenas
+Couverts|Cutlery|Cubiertos|Besteck|Talheres
+Plats et saladiers|Dishes and salad bowls|Fuentes y ensaladeras|Auflaufformen und Salatschüsseln|Travessas e saladeiras
+Café, thé et épices|Coffee, tea and spices|Café, té y especias|Kaffee, Tee und Gewürze|Café, chá e especiarias
+Torchons|Tea towels|Paños de cocina|Geschirrtücher|Panos de cozinha
+Placard du bas|Lower cupboard|Armario de abajo|Unterschrank|Armário de baixo
+Premier tiroir|Top drawer|Primer cajón|Oberste Schublade|Primeira gaveta
+Plan de travail|Worktop|Encimera|Arbeitsplatte|Bancada da cozinha
+Derrière la porte|Behind the door|Detrás de la puerta|Hinter der Tür|Atrás da porta
 Tire-bouchon|Corkscrew|Sacacorchos|Korkenzieher|Saca-rolhas
 Sèche-linge|Tumble dryer|Secadora|Wäschetrockner|Máquina de secar roupa
 Bouilloire|Kettle|Hervidor|Wasserkocher|Chaleira
