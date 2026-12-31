@@ -295,3 +295,41 @@ a.trad{display:inline-flex;align-items:center;gap:8px;color:var(--encre);text-de
 .photo2{position:relative;cursor:pointer}.vue1{display:block;width:100%;height:190px;object-fit:cover;border-radius:14px;margin-bottom:4px}.ajout1{display:flex;gap:9px;margin-top:10px}.ajout1 .champ{flex:1;min-width:0}.ajout1 .act{flex:none}.bas1{position:sticky;bottom:0;padding:10px 0 2px;background:linear-gradient(transparent,var(--fond) 12px);box-shadow:0 40px 0 var(--fond)}.rangs .lig:first-child{border-top:0!important}.rangs .lig:first-child::before{display:none}#pTournee .rangs{margin-top:14px}#pTournee .rangs .vig{width:48px;height:48px;overflow:hidden;flex:none}#pTournee .rangs .vig img,#pTournee .rangs .vig svg{width:100%;height:100%;object-fit:cover;display:block}
 /* ---- calendriers de location ---- */
 .cal1{display:flex;align-items:center;gap:12px;padding:12px 0}.cal1+.cal1{border-top:1px solid var(--creux)}.cal1 .t{flex:1;min-width:0}.cal1 b,.cal1 small{display:block}.cal1 small{color:var(--gris);font-size:14px}.cal1 small.ko{color:#a83a26}.ou1 summary{min-height:48px;display:flex;align-items:center;padding:0 14px;font-weight:600;cursor:pointer}.ou1{background:var(--carte);margin-top:9px}.ou1 ol{margin:0;padding:0 16px 14px 34px;line-height:1.5}
+/* ================= le pas de la porte : paillasson, carrelage, plaques émaillées, étiquettes de clés (js/porte.js) ================= */
+@font-face{font-family:Pochoir;font-weight:700;font-display:swap;src:url(fonts/stardos-stencil-700.woff2) format('woff2')}
+:root{--fond:#eef3f1!important;--paille:#e3a856;--brique:#b9503a;--email:#24588f;--feuille:#3f7a55;
+--carreau:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='46'%3E%3Cpath fill='%231d4a55' d='M0 0h46v46H0z'/%3E%3Cg fill='none' stroke='%232b6170' stroke-width='3'%3E%3Ccircle r='15'/%3E%3Ccircle cx='46' r='15'/%3E%3Ccircle cy='46' r='15'/%3E%3Ccircle cx='46' cy='46' r='15'/%3E%3C/g%3E%3Cpath fill='%23265967' d='M23 9q3 11 14 14-11 3-14 14-3-11-14-14 11-3 14-14z'/%3E%3Cg fill='%23337080'%3E%3Ccircle r='5'/%3E%3Ccircle cx='46' r='5'/%3E%3Ccircle cy='46' r='5'/%3E%3Ccircle cx='46' cy='46' r='5'/%3E%3C/g%3E%3C/svg%3E")}
+#scene,.devant>svg,.mini svg,.mais svg{filter:saturate(.86)}
+.tapis{position:relative;display:grid;place-items:center;height:68px;container-type:inline-size;color:#173d47;--cle:#ffd873}
+.tapis .natte{position:absolute;inset:0 9px;background:repeating-linear-gradient(93deg,#c98b3c55 0 1px,transparent 1px 4px),repeating-linear-gradient(2deg,#fff2 0 1px,transparent 1px 3px),var(--paille);clip-path:polygon(0 0,100% 0,100% calc(100% - 36px),calc(100% - 40px) 100%,0 100%);border-radius:3px 3px 0 3px}
+.tapis .natte::after{content:'';position:absolute;inset:7px;border:2.5px solid #1d4a55;border-radius:2px}
+.tapis::before,.tapis::after{content:'';position:absolute;top:3px;bottom:3px;width:9px;background:repeating-linear-gradient(#c98b3c 0 2.5px,transparent 2.5px 5px)}.tapis::before{left:0}.tapis::after{right:0;bottom:38px}
+.tapis b{position:relative;max-width:calc(100% - 84px);left:-8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 clamp(15px,calc((100cqw - 104px) / var(--n) / .7),31px)/1.25 Pochoir,Figtree,serif;letter-spacing:.02em;text-transform:uppercase}
+.tapis .coin{position:absolute;right:9px;bottom:0;width:40px;height:36px;overflow:visible;filter:none}.clef{stroke:var(--cle);stroke-width:24}
+/* en-têtes : le carrelage de l'entrée */
+.tete{background:var(--carreau) center top/46px!important;border:0!important;padding:calc(12px + env(safe-area-inset-top)) 18px 12px!important}.tete h2{color:#fff!important}.tete h2:has(.tapis){flex:1;min-width:0;display:block}
+.tete:has(.tapis){padding-bottom:16px!important;padding-top:calc(16px + env(safe-area-inset-top))!important}.tete .rond{box-shadow:none!important}.tete:has(.tapis) .fin{margin-left:12px;align-self:center}
+#apercu,#mot,.sorti{background:#15363f!important}
+/* la porte de l'accueil */
+.seuil{position:relative;margin:0 -18px;height:min(46%,330px);min-height:270px}.seuil>svg{display:block;width:100%;height:100%}.seuil .tapis{position:absolute;left:50%;bottom:-20px;width:min(300px,78%);margin-left:max(-150px,-39%);height:74px;--cle:#1d4a55}
+#pConnexion .corps,#pPorte .corps{padding-top:0!important}.seuil+.accueil{padding:42px 0 0;align-items:flex-start;text-align:left}.seuil+.accueil h2{margin:0 0 6px;font-size:28px}.seuil+.accueil p{max-width:38ch}
+/* plaques émaillées : les pictogrammes et les dates */
+.ico{background:var(--mur)!important;color:#fff!important;border-radius:9px!important;box-shadow:inset 0 0 0 2px var(--mur),inset 0 0 0 3.2px #ffffff8c;--mur:#2a6675}.ico .trait{width:19px;height:19px}
+.ico.i-wifi,.ico.i-eau,.ico.i-parking,.ico.i-loupe{--mur:var(--email)}.ico.i-chauffage,.ico.i-urgence,.ico.i-artisan{--mur:var(--brique)}.ico.vert,.ico.i-poubelle,.ico.i-menage{--mur:var(--feuille)}.ico.i-disj,.ico.i-photo,.ico.i-depart{--mur:var(--paille);color:#173d47!important}
+.date{flex-basis:46px;padding-top:7px}.date b{display:grid;place-items:center;height:40px;margin-bottom:4px;font-size:20px;color:#fff;background:var(--email);border-radius:7px;box-shadow:inset 0 0 0 2px var(--email),inset 0 0 0 3.4px #fff}.date.auj b{background:var(--brique);box-shadow:inset 0 0 0 2px var(--brique),inset 0 0 0 3.4px #fff}.date.auj small{color:#97402d}
+/* la rue : un logement, une façade */
+.rue{display:grid;gap:14px}.loge1{display:block;width:100%;text-align:left;background:var(--carte);border-radius:16px;box-shadow:0 0 0 1px var(--bord),0 2px 0 #c4d0cc;overflow:hidden}.loge1:active{opacity:.85}.loge1 .devant{display:block;padding:0;height:150px}.loge1 .devant>svg{width:100%;height:178px;margin:-22px 0 0}.loge1 .t{display:block;padding:12px 16px 14px}.loge1 .t>b{font-size:18px;display:block}.loge1 .t>small{color:var(--gris);font-size:14.5px}
+.jauge{height:8px;background:#dbe4e1}.jauge i{background:var(--paille);border-radius:8px}.jauge i[style*="100%"]{background:var(--feuille)}
+/* les étiquettes de clés */
+.clefs{display:grid;gap:10px;padding-left:9px}.clefs .lig{position:relative;border:0!important;background:var(--carte);border-radius:27px 13px 13px 27px;box-shadow:0 0 0 1px var(--bord),0 2px 0 #c4d0cc;padding:0 12px 0 0!important;min-height:66px;align-items:stretch}.clefs .lig>*,.clefs .lig::after{align-self:center}
+.etiquette{align-self:stretch!important;box-sizing:border-box;flex:0 0 66px!important;width:66px;display:grid;place-items:center;padding-left:18px;position:relative;color:#fff;background:radial-gradient(circle at 15px 50%,var(--fond) 5.5px,transparent 6px),var(--brique);border-radius:27px 0 0 27px}.etiquette.menage{background-color:var(--feuille)}.etiquette.loc{background-color:var(--paille);color:#173d47}.etiquette .anneau{position:absolute;left:-13px;top:50%;width:30px;height:30px;margin-top:-15px}
+.clefs .t{padding:9px 0}
+/* le menu : l'onglet ouvert est posé sur la paille */
+.onglets [aria-current] .trait{background:var(--paille);border-radius:9px;padding:2px 9px;width:42px;height:26px;stroke-width:2.200}.onglets .trait{height:26px}
+/* bienvenue chez vous */
+.dedans>.tapis.salue{margin:-44px auto 16px;width:min(100%,330px);height:74px;--cle:#1d4a55}.sansr+.dedans{overflow:visible}.salue b{color:#173d47}
+.rien{padding:4px 0 2px;text-align:center}.rien .tapis{width:min(100%,280px);margin:0 auto;--cle:#1d4a55}.rien p{color:var(--gris);margin:14px auto 0;max-width:34ch}
+/* l'affiche : le cadre de carrelage, le paillasson, le QR code */
+.affiche{background:linear-gradient(#fff,#fff) 14px 14px/calc(100% - 28px) calc(100% - 28px) no-repeat,var(--carreau) 0 0/46px!important;padding:34px 30px 30px!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.affiche .tapis{margin:0 auto 14px;--cle:#1d4a55}.affiche .tapis b{font-size:clamp(15px,calc((100cqw - 104px) / var(--n) / .7),31px)}
+@media print{.affiche .tapis{width:100mm}}
+@media (prefers-reduced-motion:no-preference){.seuil .clef{animation:glisse .7s .35s cubic-bezier(.2,.9,.3,1.2) backwards}@keyframes glisse{from{transform:translateX(-90px);opacity:0}}}
