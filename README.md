@@ -10,6 +10,7 @@ Des pages statiques, sans étape de construction. Les scripts partagent le même
 | `js/langues.js` | les phrases en cinq langues, une ligne chacune (à faire relire) |
 | `js/moteur.js` | la maison dessinée, les pièces, les objets, la recherche |
 | `js/compte.js` | connexion par code, synchronisation, et `vuesDe` : ce que chaque rôle a le droit de voir |
+| `js/lumiere.js` | l'image de l'appli, la lumière d'une fenêtre selon l'heure, et le portrait d'un logement (sa photo, sinon cette lumière) |
 | `js/pro.js` | les écrans du propriétaire |
 | `js/tournee.js` | la préparation en photos : une pièce après l'autre, un placard à la fois |
 | `js/calendriers.js` | relier les calendriers Airbnb, Booking, Abritel… à un logement |

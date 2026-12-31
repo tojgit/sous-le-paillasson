@@ -94,7 +94,7 @@ const LISTE=[
 const FACADES={canard:['Bleu canard',''],brique:['Brique','#8a3b2c'],sapin:['Vert sapin','#2f5a45'],lavande:['Lavande','#5b4f7d'],ocre:['Ocre','#a3661b'],rose:['Vieux rose','#94485f']};
 const TOITS={tuile:['Tuiles',''],ardoise:['Ardoise','#4f5d66'],bois:['Bois','#8a5f3e'],mousse:['Mousse','#5f7f58'],zinc:['Zinc','#7f929b'],prune:['Prune','#6d3f5c']},MURS=['#7888b3','#7fb0a8','#8a9f68','#d0a94f','#c28a5c','#bb6a55','#cf8e84','#a87792','#9c86b8','#8797a0'];
 const HEXA=/^#[0-9a-f]{6}$/i,coul=(T,x)=>HEXA.test(x)?x:x&&T[x]?T[x][1]:'';
-const VERSION='0.3.0',CLE='sousLePaillasson.v1',DEF=['salon'];
+const VERSION='0.4.0',CLE='sousLePaillasson.v1',DEF=['salon'];
 const neuf=()=>({v:3,objets:[],pieces:DEF.slice(),mode:'clair',perso:[],cartons:[],amis:[],masques:[],code:null,nom:null,facade:null,toit:null,maisons:[],lieux:[],salles:[],retouches:[],vue:''});
 /* ne garde d'une sauvegarde (téléphone ou fichier) que ce que l'appli comprend ; null si ce n'en est pas une */
 const DESSIN=k=>Object.hasOwn(ILLU,k)?k:'boite',PHOTO=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -103,7 +103,7 @@ function lire(s){if(!s||typeof s!=='object'||!Array.isArray(s.objets)||!Array.is
  const p=k=>typeof k==='string'&&Object.hasOwn(SOCLES,racine(k)),r=neuf(),ids=new Set();
  const unique=(l,f)=>l.filter(x=>ident(x.id)&&!ids.has(x.id)&&f(x)&&ids.add(x.id));
  const teinte=(T,x)=>typeof x==='string'&&(HEXA.test(x)||Object.hasOwn(T,x))?x:null,hexa=x=>HEXA.test(x)?x:null,num=x=>Number.isFinite(x)?x:null,etage=x=>typeof x==='number'&&Object.hasOwn(ETAGES,x)?x:null;
- r.maisons=unique(L(s.maisons),()=>true).slice(0,20).map(m=>({id:m.id,nom:txt(m.nom,28),facade:teinte(FACADES,m.facade),toit:teinte(TOITS,m.toit)}));
+ r.maisons=unique(L(s.maisons),()=>true).slice(0,20).map(m=>({id:m.id,nom:txt(m.nom,28),facade:teinte(FACADES,m.facade),toit:teinte(TOITS,m.toit),...(m.photo===1||typeof m.photo==='string'&&PHOTO.test(m.photo)?{photo:m.photo}:{})}));
  r.lieux=unique(L(s.lieux),l=>txt(l.nom,20)&&Object.hasOwn(TYPES,l.type)).slice(0,30).map(l=>({id:l.id,nom:txt(l.nom,20),type:l.type,c:hexa(l.c)}));
  r.salles=unique(L(s.salles),x=>txt(x.nom,18)&&Object.hasOwn(GENRES,x.g)).slice(0,120).map(x=>({id:x.id,chez:r.maisons.some(m=>m.id===x.chez)?x.chez:'',g:x.g,nom:txt(x.nom,18),c:hexa(x.c),e:etage(x.e)??1,r:num(x.r)}));
  if(typeof s.vue==='string')r.vue=s.vue;
@@ -145,14 +145,16 @@ fer:FI('#7d93b5','<path d="M12 58q2-26 30-26h20l6 26z" fill="#fbfaf5"/><path d="
 let S;try{S=lire(JSON.parse(localStorage.getItem(CLE)))}catch(e){}
 S=S||neuf();
 /* ---- photos : dans IndexedDB, à part du reste (la mémoire texte du navigateur est trop petite) ---- */
+/* ce qui peut porter une photo : les objets, et les logements */
+const porteurs=x=>[...x.objets,...x.maisons];
 let base_=null;const enBase=new Map();/* ce qui est déjà écrit : clé -> photo */
 const demande=q=>new Promise((ok,non)=>{q.onsuccess=()=>ok(q.result);q.onerror=()=>non(q.error)});
 async function ouvrirBase(){const q=indexedDB.open('sous-le-paillasson',1);q.onupgradeneeded=()=>q.result.createObjectStore('photos');base_=await demande(q);base_.onversionchange=()=>base_.close()}
 async function chargerPhotos(){
  try{await ouvrirBase();const m=base_.transaction('photos').objectStore('photos'),[c,v]=await Promise.all([demande(m.getAllKeys()),demande(m.getAll())]);c.forEach((k,i)=>enBase.set(k,v[i]))}catch(e){base_=null}
- for(const o of S.objets)for(const c of ['photo','facture'])if(o[c]===1){const v=enBase.get(o.id+'.'+c);if(v)o[c]=v;else if(base_){o[c]=null;const k=lireC(),b=k&&k.base&&k.base.objets.find(x=>x.id===o.id);if(b&&b[c]){k.attente[o.id+'.'+c]=b[c];ecrireC(k)}}}}
+ for(const o of porteurs(S))for(const c of ['photo','facture'])if(o[c]===1){const v=enBase.get(o.id+'.'+c);if(v)o[c]=v;else if(base_){o[c]=null;const k=lireC(),b=k&&k.base&&porteurs(k.base).find(x=>x.id===o.id);if(b&&b[c]){k.attente[o.id+'.'+c]=b[c];ecrireC(k)}}}}
 /* les photos retirées ne sont effacées qu'au bout de 15 s : « Annuler » les retrouve, même si l'appli est fermée aussitôt */
-function ecrirePhotos(menage){const veut=new Map(),cites=new Set();for(const o of S.objets)for(const c of ['photo','facture'])if(o[c]){cites.add(o.id+'.'+c);if(o[c]!==1)veut.set(o.id+'.'+c,o[c])}
+function ecrirePhotos(menage){const veut=new Map(),cites=new Set();for(const o of porteurs(S))for(const c of ['photo','facture'])if(o[c]){cites.add(o.id+'.'+c);if(o[c]!==1)veut.set(o.id+'.'+c,o[c])}
  const pose=[...veut].filter(([k,v])=>enBase.get(k)!==v),ote=menage===true?[...enBase.keys()].filter(k=>!cites.has(k)):[];if(!pose.length&&!ote.length)return Promise.resolve();
  if(!base_)return pose.length?Promise.reject(new Error('photos')):Promise.resolve();
  return new Promise((ok,non)=>{const t=base_.transaction('photos','readwrite'),m=t.objectStore('photos');pose.forEach(([k,v])=>m.put(v,k));ote.forEach(k=>m.delete(k));
@@ -237,7 +239,7 @@ function ailleurs(P){const s=P.sol,g=[];
 const niche=()=>{const l=S.objets.filter(o=>!cartonDe(o)&&!estAilleurs(o.piece)&&S.pieces.includes(o.piece)).sort((a,b)=>b.date-a.date)[0];return l?l.piece:['salon','chambre','cuisine'].find(k=>S.pieces.includes(k))};
 /* le nom d'une pièce, coupé s'il ne tient pas dans sa largeur (mesuré dans la police des noms) */
 const toise=document.createElement('canvas').getContext('2d');
-function raccourcir(t,l){toise.font='600 12.5px Figtree,sans-serif';const tient=x=>toise.measureText(x).width<=l;if(tient(t))return t;let n=t.length-1;while(n>1&&!tient(t.slice(0,n).trim()+'…'))n--;return t.slice(0,n).trim()+'…'}
+function raccourcir(t,l){toise.font='600 12.5px Hanken,sans-serif';const tient=x=>toise.measureText(x).width<=l;if(tient(t))return t;let n=t.length-1;while(n>1&&!tient(t.slice(0,n).trim()+'…'))n--;return t.slice(0,n).trim()+'…'}
 function chambre(P,k){const a=P.r[k],p=PIECES[k],n=dans(k).length,x=a.x,y=a.y,w=a.w,h=a.h,cx=x+w/2,sol=y+h,g=genre(k),e=Math.min(1,w/106)*(a.toit?1:.92),by=w<95?y+12:sol+10,v=k==='voiture',i=Math.min(11,w*.1),f=10;
  const forme=c=>a.toit?`<path class="${c}" d="M34 ${sol} 180 ${y+6} 326 ${sol}z"`:`<rect class="${c}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${v?9:1}"`,ht=a.toit?y+6:y,lh=a.toit?26:12,et=w*(a.toit?.16:.34),mo=MOTIFS[g];
  let o=`<g class="piece" data-p="${k}" tabindex="0" role="button" aria-label="${esc(p.n)}, ${n} objet${n>1?'s':''}">`;
@@ -473,7 +475,7 @@ function mini(){papier('pRange',B.piece||DECOR.pRange);const m=B.piece&&!estAill
  $('lieux').innerHTML=ailleursK().map(k=>puceP(k,'data-lieu',k===B.piece)).join('');
  $('puces').innerHTML=B.piece?PIECES[B.piece].p.map(t=>`<button class="etiq ${$('fPrecis').value===t?'ok':''}" data-puce="${esc(t)}">${esc(t)}</button>`).join(''):''}
 function pret(){const n=$('fNom').value.trim(),b=$('bOk');b.disabled=!n||!B.piece;b.textContent=!n?'Donnez-lui un nom':!B.piece?'Choisissez la pièce':B.id?'Enregistrer':'C\'est rangé'}
-async function reduire(f){const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();const e=Math.min(1,900/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*e);c.height=Math.round(i.naturalHeight*e);c.getContext('2d').drawImage(i,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.72)}catch(e){mot('Cette photo n\'a pas pu être lue')}finally{URL.revokeObjectURL(u)}}
+async function reduire(f){const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();const e=Math.min(1,900/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*e);c.height=Math.round(i.naturalHeight*e);c.getContext('2d').drawImage(i,0,0,c.width,c.height);let q=.72,d;do{d=c.toDataURL('image/jpeg',q);q-=.14}while(d.length>=39e4&&q>.2);/* le compte refuse au-delà de 400 000 caractères */return d}catch(e){mot('Cette photo n\'a pas pu être lue')}finally{URL.revokeObjectURL(u)}}
 async function lirePhoto(f,facture){if(!f)return;const d=await reduire(f);if(!d)return;if(facture){B.valeur=$('fValeur').value;B.facture=d;plus()}else{B.photo=d;B.marque=null;zPhoto()}}
 const nombre=t=>{const n=parseFloat(String(t).replace(/[\s€]/g,'').replace(',','.'));return n>0?Math.round(n*100)/100:null};
 function valider(){const n=$('fNom').value.trim(),pr=$('fPrecis').value.trim();if(!n||!B.piece)return;
@@ -489,7 +491,7 @@ function devoiler(){ouvert=true;clearTimeout(verrou);verrou=setTimeout(refermer,
 function refermer(){if(!ouvert)return;ouvert=false;clearTimeout(verrou);const m=document.querySelector('#feuille [data-modif]'),o=m&&S.objets.find(x=>x.id===m.dataset.modif);if(focus&&(!o||o.secret))rentrer();const h=pile[pile.length-1];if(h==='pCherche')chercher();else if(RENDU[h])RENDU[h]();else if(h==='pRange'&&B.secret)fermerPages();bandeau()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!pile.includes('pRange'))refermer()});
 function code(titre,f,choix){suite={f,choix};saisie='';$('tCode').textContent=titre;page('pCode');clavier()}
-function clavier(faux){$('code').innerHTML=`<div class="digicode"><p style="text-align:center;margin:0;font:700 19px Figtree,sans-serif">${suite.choix?'Choisis quatre chiffres':'Entre ton code'}</p><div class="points ${faux?'faux':''}">${[0,1,2,3].map(i=>`<i class="${i<saisie.length?'ok':''}"></i>`).join('')}</div><div class="clavier">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(t=>`<button${t===''?' disabled':` data-touche="${t}"`}${t==='⌫'?' aria-label="Effacer"':''}>${t}</button>`).join('')}</div></div>${suite.choix?'<p class="note" style="text-align:center">Il cache ces objets à l\'écran, contre les regards. Ce n\'est pas un coffre-fort.</p>':'<p style="text-align:center;margin:18px 0 0"><button class="lien" style="display:inline-flex" data-codeoublie>Code oublié ?</button></p>'}`}
+function clavier(faux){$('code').innerHTML=`<div class="digicode"><p style="text-align:center;margin:0;font:700 19px Hanken,sans-serif">${suite.choix?'Choisis quatre chiffres':'Entre ton code'}</p><div class="points ${faux?'faux':''}">${[0,1,2,3].map(i=>`<i class="${i<saisie.length?'ok':''}"></i>`).join('')}</div><div class="clavier">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(t=>`<button${t===''?' disabled':` data-touche="${t}"`}${t==='⌫'?' aria-label="Effacer"':''}>${t}</button>`).join('')}</div></div>${suite.choix?'<p class="note" style="text-align:center">Il cache ces objets à l\'écran, contre les regards. Ce n\'est pas un coffre-fort.</p>':'<p style="text-align:center;margin:18px 0 0"><button class="lien" style="display:inline-flex" data-codeoublie>Code oublié ?</button></p>'}`}
 function touche(t){if(t==='⌫')saisie=saisie.slice(0,-1);else if(saisie.length<4)saisie+=t;if(saisie.length<4)return clavier();const x=suite;if(x.choix){pile.pop();montrePage();return x.f(saisie)}if(saisie!==S.code){saisie='';return clavier(true)}clavier();devoiler();pile.pop();montrePage();x.f()}
 /* ---- à voir, inventaire, cartons ---- */
 function voir(){$('voir').innerHTML=alertes().map(a=>`<div class="rang"><button class="vig" data-o="${a.o.id}" aria-label="Ouvrir ${esc(a.n)}">${cache(a.o)?`<svg viewBox="0 0 80 80">${ill('secret')}</svg>`:img(a.o)}</button><span style="flex:1"><b>${esc(a.n)}</b><small>${esc(a.t[0].toUpperCase()+a.t.slice(1))}</small></span><button class="act" data-${a.a}="${a.o.id}">${a.b}</button></div>`).join('')||scenette(CARTONV)+'<p class="vide" style="font-size:17px;text-align:center">Tout est à sa place.</p>'}
@@ -646,7 +648,7 @@ function ciel(){const d=new Date(),h=d.getHours()+d.getMinutes()/60,{lever:l,cou
  const cc=rvb(a[0]).map((v,q)=>mix(v,rvb(b[0])[q])/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);P0('--titre',.2126*cc[0]+.7152*cc[1]+.0722*cc[2]>.3?'#12323c':'#ffffff');
  P0('--facade',facadeDe(logis()));const tt=toitDe(logis());if(tt){P0('--toit',tt);P0('--toit2',`color-mix(in oklab,${tt},#000 24%)`)}
  if(S.mode==='auto')R.dataset.mode=h>l-.3&&h<c+.35?'clair':'sombre';
- const cs=a[0]===b[0]?a[0]:'#'+rvb(a[0]).map((v,q)=>Math.round(mix(v,rvb(b[0])[q])).toString(16).padStart(2,'0')).join('');document.querySelector('meta[name=theme-color]').content=cs}
+ const cs=a[0]===b[0]?a[0]:'#'+rvb(a[0]).map((v,q)=>Math.round(mix(v,rvb(b[0])[q])).toString(16).padStart(2,'0')).join('');document.querySelector('meta[name=theme-color]').content='#8b3f33'}
 setInterval(()=>{if(!document.hidden)ciel()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)ciel()});
 const mode=()=>{S.mode==='auto'?document.documentElement.removeAttribute('data-mode'):document.documentElement.dataset.mode=S.mode;ciel()};
 /* ---- gestes ---- */
