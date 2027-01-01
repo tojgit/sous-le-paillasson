@@ -17,13 +17,14 @@ h1,h2{font-family:Hanken,Hanken,sans-serif;font-weight:800;margin:0;line-height:
 @media(min-width:620px) and (min-height:640px){#tel{width:392px;height:min(820px,94vh);border-radius:42px;box-shadow:0 0 0 9px var(--mur2)}}
 #scene{position:absolute;inset:0;width:100%;height:100%;display:block}
 .piece{cursor:pointer;outline:none}
-.nuit{fill:var(--ombre);opacity:.42;transition:opacity .35s}
-.cone{fill:#ffe08a;opacity:0;transition:opacity .25s}
-.abat{fill:light-dark(#e9e3d2,#51707a);transition:fill .25s}
+/* les lueurs (nuit, cône, halo, plaque) changent par fondre(), pas par une transition : chaque opacité animée en CSS
+   crée une couche de plus, et au zoom le téléphone n'arrivait plus à toutes les dessiner (pièces qui clignotent) */
+.nuit{fill:var(--ombre);opacity:.42}
+.cone{fill:#ffe08a;opacity:0}
+.abat{fill:light-dark(#e9e3d2,#51707a);transition:fill .6s}
 .piece.on .nuit{opacity:0}.piece.on .cone{opacity:.42}.piece.on .abat{fill:var(--lampe)}
 .piece.noir .nuit{opacity:.86}
-.piece.clic .cone{animation:clic .55s}
-@keyframes clic{0%,30%{opacity:0}12%{opacity:.5}42%{opacity:.6}50%{opacity:.15}100%{opacity:.42}}
+#scene.bouge *{animation:none!important}
 .piece:focus-visible .cadre,.piece.sel .cadre{stroke:var(--lampe);stroke-width:3.5}
 .cadre{fill:none;stroke:transparent}
 #tour{position:absolute;inset:0;z-index:40;overflow:hidden}#tour .trou{position:absolute;border-radius:24px;box-shadow:0 0 0 3px var(--lampe),0 0 0 2200px #06151bb8;transition:left .4s,top .4s,width .4s,height .4s cubic-bezier(.2,.8,.3,1)}
@@ -33,7 +34,7 @@ h1,h2{font-family:Hanken,Hanken,sans-serif;font-weight:800;margin:0;line-height:
 #scene{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.range,.range .piece{cursor:grabbing}.partie{opacity:.28}.portee{pointer-events:none;filter:drop-shadow(0 7px 7px #0a1a26a0)}.portee .cadre{stroke:var(--lampe);stroke-width:4}
 #zones rect{fill:#ffffff1f;stroke:#ffffffa0;stroke-width:1.5;stroke-dasharray:6 5}#zones text{font:600 13px Hanken,sans-serif;fill:#fff}#zones .vise rect{fill:var(--lampe);stroke:var(--lampe)}#zones .vise text{fill:#12323c}#repere{fill:var(--lampe);stroke:#12323c;stroke-width:1.5}#repere[hidden]{display:none}
 .nom{font:600 12.5px Hanken,sans-serif;fill:#fff}.num{font:700 11.5px Hanken,sans-serif;fill:#12323c}
-.zoom .plaque{opacity:0}.plaque{transition:opacity .3s}
+.zoom .plaque{opacity:0}
 .pose{animation:pose .55s cubic-bezier(.3,1.5,.5,1) both}
 @keyframes pose{from{transform:translateY(-34px);opacity:0}}
 .mini .astre{display:none}@media(max-height:739px){.astre{display:none}}
@@ -86,7 +87,7 @@ header h1{color:var(--titre)}
 .nuit{opacity:var(--voile)}.piece.on .nuit{opacity:0}.piece.noir .nuit{opacity:.88}
 #tel .piece.on :is(.cone,.halo){opacity:var(--lampes)}#tel .zoom .piece.on :is(.cone,.halo){opacity:.9}
 .fumee{animation:fumee 7s linear infinite}.fumee+.fumee{animation-delay:-3.5s}@keyframes fumee{0%{opacity:0;transform:translate(0,8px)}30%{opacity:.5}100%{opacity:0;transform:translate(14px,-34px)}}
-.nid .cone{fill:url(#gcone)}.nid .halo{fill:url(#ghalo)}.nid .piece.on .cone{opacity:.85}.nid .piece.on .halo{opacity:.9}.nid .halo{opacity:0;transition:opacity .25s}.nid .piece.clic .halo{animation:clich .55s}@keyframes clich{0%,30%{opacity:0}42%{opacity:1}50%{opacity:.3}100%{opacity:.9}}
+.nid .cone{fill:url(#gcone)}.nid .halo{fill:url(#ghalo)}.nid .piece.on .cone{opacity:.85}.nid .piece.on .halo{opacity:.9}.nid .halo{opacity:0}
 /* v2 */
 .feuillet{position:relative;display:flex;margin-top:18px;background:light-dark(#fffdf4,#23404a);border-radius:6px 16px 16px 6px;padding:0 0 0 34px;box-shadow:0 2px 7px #0a222b1c;background-image:radial-gradient(circle at 15px 11px,var(--fond) 4.5px,transparent 5px);background-size:100% 22px;background-repeat:repeat-y}
 .feuillet a{flex:1;color:inherit;text-decoration:none;padding:13px 0 14px;line-height:1.3}.feuillet a small{display:block;color:var(--gris);font-size:14px}.feuillet a b{font:700 17px/1.25 Hanken,sans-serif;text-decoration:underline;text-decoration-color:var(--lampe);text-decoration-thickness:2.5px;text-underline-offset:4px}
@@ -153,7 +154,7 @@ details{margin-top:22px;background:var(--carte);border-radius:20px;padding:0 16p
 /* enquête */
 #feuille.petite{height:auto;min-height:216px}#feuille.petite .corps{padding-bottom:4px}
 .hautE{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-12px 0 -4px}.hautE .quand{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hautE button{flex:none;min-height:44px;font-weight:600;font-size:14.5px;text-decoration:underline;text-underline-offset:3px}
-#scene.enq .plaque{opacity:1}#tel #scene.enq .piece :is(.cone,.halo){opacity:var(--f,0);transition:opacity .6s}#tel #scene.enq .piece .nuit{opacity:calc(.9 - var(--f,0)*.9);transition:opacity .6s}#scene.enq .plaque circle,#scene.enq .plaque .num{display:none}
+#scene.enq .plaque{opacity:1}#tel #scene.enq .piece :is(.cone,.halo){opacity:var(--f,0)}#tel #scene.enq .piece .nuit{opacity:calc(.9 - var(--f,0)*.9)}#scene.enq .plaque circle,#scene.enq .plaque .num{display:none}
 #tel #scene.enq .piece.sel .halo{animation:cherche 1.8s ease-in-out infinite alternate}@keyframes cherche{to{opacity:.55}}
 /* chez toi : la maison vue de dehors */
 #pChez>.ferme{position:absolute;z-index:2;left:16px;top:calc(14px + env(safe-area-inset-top))}#chez{padding:0;background:var(--fond)}

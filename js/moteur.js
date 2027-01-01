@@ -94,7 +94,7 @@ const LISTE=[
 const FACADES={canard:['Bleu canard',''],brique:['Brique','#8a3b2c'],sapin:['Vert sapin','#2f5a45'],lavande:['Lavande','#5b4f7d'],ocre:['Ocre','#a3661b'],rose:['Vieux rose','#94485f']};
 const TOITS={tuile:['Tuiles',''],ardoise:['Ardoise','#4f5d66'],bois:['Bois','#8a5f3e'],mousse:['Mousse','#5f7f58'],zinc:['Zinc','#7f929b'],prune:['Prune','#6d3f5c']},MURS=['#7888b3','#7fb0a8','#8a9f68','#d0a94f','#c28a5c','#bb6a55','#cf8e84','#a87792','#9c86b8','#8797a0'];
 const HEXA=/^#[0-9a-f]{6}$/i,coul=(T,x)=>HEXA.test(x)?x:x&&T[x]?T[x][1]:'';
-const VERSION='0.4.0',CLE='sousLePaillasson.v1',DEF=['salon'];
+const VERSION='0.4.1',CLE='sousLePaillasson.v1',DEF=['salon'];
 const neuf=()=>({v:3,objets:[],pieces:DEF.slice(),mode:'clair',perso:[],cartons:[],amis:[],masques:[],code:null,nom:null,facade:null,toit:null,maisons:[],lieux:[],salles:[],retouches:[],vue:''});
 /* ne garde d'une sauvegarde (téléphone ou fichier) que ce que l'appli comprend ; null si ce n'en est pas une */
 const DESSIN=k=>Object.hasOwn(ILLU,k)?k:'boite',PHOTO=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -264,11 +264,23 @@ function vue(){const W=svg.clientWidth,Hh=svg.clientHeight;
  const h=E||T?8:document.querySelector('header').offsetHeight,d=E||T?$('feuille').offsetHeight:$('dock').offsetHeight;
  if(cote)return cadrer({x:A-8,y:P.sol-174-(P.rangs-1)*172,w:8+P.co*186,h:330+(P.rangs-1)*172},{x:4,y:h,w:W-8,h:Hh-h-d-12},1);
  return cadrer({x:-12,y:-9,w:384,h:P.bas+24},{x:4,y:h,w:W-8,h:Hh-h-d-12},1)}
-function aller(net){const a=vb,b=vue(),t0=performance.now(),dur=net||!a||matchMedia('(prefers-reduced-motion:reduce)').matches?0:720;cancelAnimationFrame(raf);
- const pas=t=>{const k=dur?Math.min(1,Math.max(0,(t-t0)/dur)):1,e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;vb=dur?a.map((v,i)=>v+(b[i]-v)*e):b;svg.setAttribute('viewBox',vb.map(v=>v.toFixed(2)).join(' '));if(k<1)raf=requestAnimationFrame(pas)};
- if(dur)raf=requestAnimationFrame(pas);else pas(t0)}
+const sansMouvement=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* pendant un zoom, la fumée et la queue du chat se figent où elles sont, puis reprennent : rien d'autre ne s'anime que le cadrage et les lueurs */
+let figes=[];
+function figer(){if(svg.classList.contains('bouge'))return;figes=svg.getAnimations?svg.getAnimations({subtree:true}).filter(a=>a.animationName&&a.effect.target!==svg).map(a=>{const e=a.effect.target,c=getComputedStyle(e);return{e,n:a.animationName,t:a.currentTime,o:c.opacity,m:c.transform}}):[];
+ figes.forEach(f=>{if(!f.e.matches(LUEURS)){f.e.style.opacity=f.o;f.e.style.transform=f.m}});svg.classList.add('bouge')}
+function degeler(){if(!svg.classList.contains('bouge'))return;svg.classList.remove('bouge');figes.forEach(f=>{if(!f.e.matches(LUEURS))f.e.style.opacity=f.e.style.transform=''});
+ figes.forEach(f=>{const a=f.e.isConnected&&f.e.getAnimations().find(x=>x.animationName===f.n);if(a)a.currentTime=f.t});figes=[]}
+/* amène chaque lueur de sa valeur affichée à celle que demandent ses classes, d'un seul mouvement */
+const LUEURS='.nuit,.cone,.halo,.plaque';let lraf=0;
+function fondre(){cancelAnimationFrame(lraf);const l=[...svg.querySelectorAll(LUEURS)];l.forEach(e=>e.style.opacity='');
+ const m=l.map(e=>{const b=+getComputedStyle(e).opacity,a=e._o??b;e._o=b;return{e,a,b}}).filter(x=>Math.abs(x.a-x.b)>.005);if(!m.length||sansMouvement())return;
+ const t0=performance.now(),pas=t=>{const k=Math.min(1,Math.max(0,(t-t0)/600)),f=k*k*(3-2*k);m.forEach(x=>{x.e._o=x.a+(x.b-x.a)*f;x.e.style.opacity=k<1?x.e._o.toFixed(3):''});if(k<1)lraf=requestAnimationFrame(pas)};pas(t0)}
+function aller(net){const a=vb,b=vue(),t0=performance.now(),dur=net||!a||sansMouvement()?0:720;cancelAnimationFrame(raf);
+ const pas=t=>{const k=dur?Math.min(1,Math.max(0,(t-t0)/dur)):1,e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;vb=dur?a.map((v,i)=>v+(b[i]-v)*e):b;svg.setAttribute('viewBox',vb.map(v=>v.toFixed(2)).join(' '));if(k<1)raf=requestAnimationFrame(pas);else degeler()};
+ if(dur){figer();raf=requestAnimationFrame(pas)}else pas(t0)}
 function lumiere(m){/* m : null = pièces occupées, '' = tout éteint, sinon une pièce */
- svg.querySelectorAll('.piece').forEach(g=>{const k=g.dataset.p,on=m===null?dans(k).length>0:k===m;g.classList.toggle('on',on);g.classList.toggle('noir',m!==null&&!on);g.classList.toggle('clic',on&&m!==null)})}
+ svg.querySelectorAll('.piece').forEach(g=>{const k=g.dataset.p,on=m===null?dans(k).length>0:k===m;g.classList.toggle('on',on);g.classList.toggle('noir',m!==null&&!on)});fondre()}
 function poser(k,os){svg.querySelectorAll('.poses').forEach(g=>g.innerHTML='');if(!k)return;const a=P.r[k],c=a.x+a.w/2,t=os.length>1?28:34;os=os.slice(0,3);
  pieceEl(k).querySelector('.poses').innerHTML=os.map((o,i)=>{const x=c+(i-(os.length-1)/2)*(t+5)-t/2,y=a.y+a.h-t-5;
  return`<g class="pose" style="animation-delay:${i*90}ms"><rect x="${x-2}" y="${y-2}" width="${t+4}" height="${t+4}" rx="8" fill="var(--lampe)"/><svg x="${x}" y="${y}" width="${t}" height="${t}" viewBox="0 0 80 80">${o.photo&&o.photo!==1?`<image href="${esc(o.photo)}" width="80" height="80" preserveAspectRatio="xMidYMid slice"/>`:ill(o.illu)}</svg></g>`}).join('')}
@@ -317,10 +329,10 @@ function feuillePret(o){PR={id:o.id,rappel:30};const qui=[...new Set(S.objets.ma
 /* le repère suit le recadrage de la photo (object-fit: cover ou contain) */
 function placerMarque(b,o,contain){const v=b.querySelector('.vis'),im=b.querySelector('img');if(!v||!im)return;const f=()=>{const W=im.clientWidth,h=im.clientHeight,e=Math[contain?'min':'max'](W/im.naturalWidth,h/im.naturalHeight);v.style.left=im.offsetLeft+W/2+(o.marque.x-.5)*im.naturalWidth*e+'px';v.style.top=im.offsetTop+h/2+(o.marque.y-.5)*im.naturalHeight*e+'px'};im.complete&&im.naturalWidth?f():im.onload=f}
 const montrer=b=>{$('feuille').classList.toggle('vue',b)};
-async function ouvrirPiece(k){const j=++jeton;montrerLogis(k);focus=k;cote=+estAilleurs(k);boutonsCote();svg.classList.add('zoom');feuillePiece(k);poser(null);lumiere('');aller();montrer(true);await attendre(420);if(j!==jeton)return;lumiere(k);poser(k,dans(k).filter(o=>!o.sorti&&!cache(o)))}
+async function ouvrirPiece(k){const j=++jeton;montrerLogis(k);focus=k;cote=+estAilleurs(k);boutonsCote();svg.classList.add('zoom');feuillePiece(k);poser(null);lumiere(k);aller();montrer(true);await attendre(740);if(j!==jeton)return;poser(k,dans(k).filter(o=>!o.sorti&&!cache(o)))}
 async function ouvrirObjet(id,rapide){if(E||T)quitterEnquete();const o=S.objets.find(x=>x.id===id),j=++jeton;if(!o)return;if(cache(o))return code('Objet privé',()=>ouvrirObjet(id,rapide));fermerPages();const lp=pl(o),meme=focus===lp;montrerLogis(lp);focus=lp;cote=+estAilleurs(lp);boutonsCote();svg.classList.add('zoom');
  if(meme&&rapide){feuilleObjet(o);montrer(true);poser(lp,o.sorti?[]:[o]);return}
- montrer(false);poser(null);lumiere('');await attendre(380);if(j!==jeton)return;aller();await attendre(700);if(j!==jeton)return;lumiere(lp);feuilleObjet(o);montrer(true);await attendre(200);if(j!==jeton)return;poser(lp,o.sorti?[]:[o]);}
+ montrer(false);poser(null);await attendre(380);if(j!==jeton)return;lumiere(lp);aller();await attendre(740);if(j!==jeton)return;feuilleObjet(o);montrer(true);await attendre(200);if(j!==jeton)return;poser(lp,o.sorti?[]:[o]);}
 function rentrer(){jeton++;focus=null;if(E||T)quitterEnquete();svg.classList.remove('zoom');montrer(false);poser(null);lumiere(null);aller()}
 /* ---- pages : chacune est une pièce de la maison ---- */
 const DECOR={pCherche:'salon',pQuoi:'grenier',pRange:'entree',pVoir:'entree',pInv:'bureau',pCartons:'box',pCode:'cave',pInst:'salon',pSauve:'grenier',pCompte:'entree',pLieu:'entree'};
@@ -417,7 +429,7 @@ function enqueter(nom,id){const o=id&&S.objets.find(x=>x.id===id);if(o)nom=o.nom
  cote=0;boutonsCote();svg.querySelectorAll('.piece').forEach(g=>g.style.setProperty('--f',0));poser(null);aller();const j=jeton;attendre(620).then(()=>{if(E&&j===jeton)question()})}
 const reste=k=>E.l.filter(x=>!x.vu&&(!k||x.k===k));
 function eclairer(){const r=reste(),max=r.length?r[0].p:1,rang_=[...new Set(r.map(x=>x.k))];
- svg.querySelectorAll('.piece').forEach(g=>{const k=g.dataset.p,m=reste(k)[0],actuel=E.i&&E.i.k===k,f=actuel?1:m&&(m.p>.35||E.faits>=8)?Math.max(.12,.62*Math.min(1,m.p/max)-.05*rang_.indexOf(k)):0;g.classList.toggle('on',f>0);g.classList.remove('noir','clic');g.classList.toggle('sel',!!actuel);g.style.setProperty('--f',f.toFixed(2))})}
+ svg.querySelectorAll('.piece').forEach(g=>{const k=g.dataset.p,m=reste(k)[0],actuel=E.i&&E.i.k===k,f=actuel?1:m&&(m.p>.35||E.faits>=8)?Math.max(.12,.62*Math.min(1,m.p/max)-.05*rang_.indexOf(k)):0;g.classList.toggle('on',f>0);g.classList.remove('noir');g.classList.toggle('sel',!!actuel);g.style.setProperty('--f',f.toFixed(2))});fondre()}
 function question(){const q=E.i;if(!q||E.faits>=E.lot)return bilan();
  $('feuille').innerHTML=`<div class="corps"><div class="hautE"><span class="quand"><span class="portes" role="img" aria-label="Endroit ${E.faits%4+1} sur 4">${[0,1,2,3].map(i=>`<i class="${i<E.faits-E.lot+4?'vu':i===E.faits-E.lot+4?'la':''}"></i>`).join('')}</span>${esc(E.nom[0].toUpperCase()+E.nom.slice(1))}</span><button id="bPerdu">Vraiment perdu ?</button></div><h2 style="font-size:27px">${esc(q.l)} ?</h2><p class="ou" style="margin:5px 0 0;font-size:17px">${esc(dd(q.k)[0].toUpperCase()+dd(q.k).slice(1))}</p><p class="quand">${esc(q.dit||(estAilleurs(q.k)?'On regarde aussi hors de la maison.':'Touche une autre pièce pour y chercher d\'abord.'))}</p></div><div class="pied"><button class="plein l" id="bPasLa">Pas là</button><button class="plein j" id="bTrouve">Trouvé !</button></div>`;
  montrerLogis(q.k);const c=+estAilleurs(q.k);if(c!==cote){cote=c;boutonsCote()}aller();eclairer();poser(q.k,[{illu:E.illu}])}
@@ -446,7 +458,7 @@ function proposerTrois(o){const l=IDEES.filter(n=>!S.objets.some(x=>plat(x.nom)=
  S.masques=S.masques.concat('trois');garder();T={l,i:-1,faits:0,o};
  $('feuille').innerHTML=`<div class="corps"><p class="quand" style="margin:0 0 6px">${esc(o.nom)}, c'est noté</p><h2 style="font-size:25px">Trois choses à ne plus jamais chercher ?</h2><p class="quand" style="font-size:16px">Une touche sur la bonne pièce pour chacune, et c'est fini.</p></div><div class="pied"><button class="plein l" id="bTroisNon">Pas maintenant</button><button class="plein j" id="bTroisOui">D'accord</button></div>`;
  focus=null;jeton++;montrer(true);maisonTrois();return true}
-function maisonTrois(){svg.classList.add('zoom','enq');$('feuille').classList.add('petite');svg.querySelectorAll('.piece').forEach(g=>{const n=S.objets.some(o=>pl(o)===g.dataset.p&&!o.secret);g.classList.remove('noir','clic','sel');g.classList.toggle('on',n);g.style.setProperty('--f',n?1:.22)});cote=0;boutonsCote();poser(null);aller()}
+function maisonTrois(){svg.classList.add('zoom','enq');$('feuille').classList.add('petite');svg.querySelectorAll('.piece').forEach(g=>{const n=S.objets.some(o=>pl(o)===g.dataset.p&&!o.secret);g.classList.remove('noir','sel');g.classList.toggle('on',n);g.style.setProperty('--f',n?1:.22)});fondre();cote=0;boutonsCote();poser(null);aller()}
 function trois(){T.i++;if(T.faits>=3||T.i>=T.l.length)return finTrois();const n=T.l[T.i];
  $('feuille').innerHTML=`<div class="corps"><p class="quand" style="margin:0 0 6px">${T.faits+1} sur 3</p><h2 style="font-size:27px">${esc(n)}</h2><p class="ou" style="margin:5px 0 0;font-size:17px">C'est dans quelle pièce ?</p><p class="quand">Touche-la dans la maison.</p></div><div class="pied"><button class="plein l" id="bTroisStop">Terminer</button><button class="plein l" id="bTroisSuite">Autre chose</button></div>`;maisonTrois()}
 function rangerTrois(k){if(T.i<0||T.pause)return;const t=T,m=modele(t.l[t.i]);t.pause=true;S.objets.push({id:'o'+Date.now(),nom:m[0],piece:k,precis:'',photo:null,marque:null,facture:null,illu:m[1],mots:m[3]||'',secret:false,important:false,valeur:null,date:Date.now()});
@@ -471,7 +483,7 @@ function zPhoto(){$('zPhoto').innerHTML=B.photo?`<div class="cadrephoto" id="cp"
  `<div class="prise"><label><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>Prendre une photo<input type="file" id="f1" accept="image/*" capture="environment"></label><label><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m5 17 5-5 4 4 2-2 4 4"/></svg>Galerie<input type="file" id="f2" accept="image/*"></label></div>`;
  if(B.photo&&B.marque)placerMarque($('cp'),B);dessins()}
 function mini(){papier('pRange',B.piece||DECOR.pRange);const m=B.piece&&!estAilleurs(B.piece)?B.logis=chezQui(B.piece):B.logis??logis(),p=plan(m);$('mini').style.setProperty('--facade',facadeDe(m));if(m!==logis()){const t=toitDe(m)||'#c65f48';$('mini').style.setProperty('--toit',t);$('mini').style.setProperty('--toit2',`color-mix(in oklab,${t},#000 24%)`)}else['--toit','--toit2'].forEach(x=>$('mini').style.removeProperty(x));
- $('logements').innerHTML=plusieurs()?LOGIS().map(x=>`<button class="lien ${x===m?'ok':''}" data-logis="${x}"><span class="bulle">${petiteMaison(x)}</span>${esc(nomM(x))}</button>`).join(''):'';$('mini').innerHTML=`<svg viewBox="-6 -4 372 ${p.bas+14}">${maison(p,1)}</svg>`;$('mini').querySelectorAll('.piece').forEach(g=>{const k=g.dataset.p===B.piece;g.classList.toggle('on',k);g.classList.toggle('sel',k);g.classList.toggle('clic',k)});
+ $('logements').innerHTML=plusieurs()?LOGIS().map(x=>`<button class="lien ${x===m?'ok':''}" data-logis="${x}"><span class="bulle">${petiteMaison(x)}</span>${esc(nomM(x))}</button>`).join(''):'';$('mini').innerHTML=`<svg viewBox="-6 -4 372 ${p.bas+14}">${maison(p,1)}</svg>`;$('mini').querySelectorAll('.piece').forEach(g=>{const k=g.dataset.p===B.piece;g.classList.toggle('on',k);g.classList.toggle('sel',k)});
  $('lieux').innerHTML=ailleursK().map(k=>puceP(k,'data-lieu',k===B.piece)).join('');
  $('puces').innerHTML=B.piece?PIECES[B.piece].p.map(t=>`<button class="etiq ${$('fPrecis').value===t?'ok':''}" data-puce="${esc(t)}">${esc(t)}</button>`).join(''):''}
 function pret(){const n=$('fNom').value.trim(),b=$('bOk');b.disabled=!n||!B.piece;b.textContent=!n?'Donnez-lui un nom':!B.piece?'Choisissez la pièce':B.id?'Enregistrer':'C\'est rangé'}
